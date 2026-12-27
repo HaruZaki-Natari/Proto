@@ -119,9 +119,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(x, b)),
   });
 const objects = [],
   units = [],
-  tiles = [];
+  tiles = {};
 function populate() {
-  if (tiles.length) {
+  if (objects.length) {
     for (let i = units.length - 1; i >= 0; i--)
       if (units[i].bandit) units.splice(i, 1);
     for (let e of units)
@@ -137,84 +137,7 @@ function populate() {
       });
     return;
   }
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      let i = zone(x, y),
-        a = (x % 160) - 68,
-        b = (y % 160) - 68,
-        r = rand(x, y),
-        path = a === 12 || b === 12,
-        water =
-          !path &&
-          ((a - 5) ** 2 + (b - 7) ** 2 < 14 + rand(x, y, 2) * 5 ||
-            (a === 1 && b >= 0 && b < 20) ||
-            ((a < 0 || b < 0 || a > 23 || b > 23) &&
-              (Math.abs(
-                a +
-                  16 +
-                  (8 + i) * Math.sin((y + i * 40) / (8 + i)) +
-                  Math.sin(y / 5) * 5,
-              ) <
-                1.2 + (i % 4) * 0.55 ||
-                lakes(x, y, i)))),
-        kind = path ? "path" : water ? "water" : "grass";
-      let obj = (type, sub = 0) =>
-        objects.push(
-          (cells[y * N + x] = {
-            x: x + 0.5,
-            y: y + 0.5,
-            type,
-            i,
-            sub,
-            id: y * N + x,
-          }),
-        );
-      if (
-        (a === -17 || a === 41 || a === -49 + (i % 25)) &&
-        (b === -17 || b === 41 || b === 66 - (i % 25))
-      ) {
-        kind = "grass";
-        obj("camp");
-        camps.push(cells[y * N + x]);
-      } else if (
-        (a === 12 && b === 8) ||
-        ((a === -29 || a === 53) && (b === -29 || b === 53))
-      ) {
-        kind = "path";
-        obj("vista");
-      } else if (i === 5 && b === 9 && (a === 14 || a === 15))
-        obj("resource", 2);
-      else if (a === 13 && b === 11) obj("npc");
-      else if (a >= 5 && a < 17 && b >= 8 && b <= 19 && village(a, b, i) >= 0)
-        obj(["house", "portal", "shop", "ruin"][village(a, b, i)]);
-      else if (a === 17 + (i % 4) && b === 16 + Math.floor(i / 4))
-        obj("obelisk");
-      else if (a >= 13 && a <= 15 && b >= 13 && b <= 14) obj("farm");
-      else if (a === 7 && b === 10) obj("fish");
-      else if (a === 19 && b === 6) obj("chest");
-      else if (
-        kind === "grass" &&
-        (a < 7 || a > 16 || b < 8 || b > 15) &&
-        r <
-          (a >= 0 && b >= 0 && a < 24 && b < 24
-            ? 0.235
-            : 0.05 + 0.26 * noise(x, y, 12, 41))
-      ) {
-        let pick = rand(x, y, 27);
-        obj("resource", pick < 0.5 ? 0 : pick < 0.76 ? 1 : 2);
-      }
-      tiles[y * N + x] = kind;
-      if (
-        kind === "grass" &&
-        (Math.abs(a - 12) > 11 || Math.abs(b - 12) > 11)
-      ) {
-        let field =
-          Math.sin(x * 0.135 + i) +
-          Math.cos(y * 0.105 + i * 2) +
-          Math.sin(x * 0.063 + y * 0.08);
-        hills[y * N + x] = field > 1.9 ? 20 : field > 0.7 ? 10 : 0;
-      }
-    }
+  seedWorld();
   for (let a of camps) {
     for (let j = 1; j <= 3; j++) {
       let x = a.x + Math.round(rand(a.id, j) * 16) - 8,
@@ -254,6 +177,15 @@ function populate() {
         wind: 0,
         dead: 0,
       });
+    }
+  }
+  for (const e of units) {
+    const a = center(e.i),
+      d = dist(e, a),
+      k = (radiusFor(e.i) + 3) / (d || 1);
+    if (k > 1) {
+      e.sx = e.x = a.x + (e.x - a.x) * k;
+      e.sy = e.y = a.y + (e.y - a.y) * k;
     }
   }
   wildlife();
@@ -313,9 +245,11 @@ function load(n) {
 }
 function save(show = false) {
   try {
-    if (guestMode()) return;
     p.savedAt = Date.now();
-    localStorage.setItem(key + p.slot, JSON.stringify(p));
+    localStorage.setItem(
+      key + p.slot,
+      JSON.stringify(guestMode() ? guestSave() : p),
+    );
     localStorage.setItem("af.last", String(p.slot));
     if (show) note("บันทึกช่อง " + p.slot + " แล้ว");
   } catch {
@@ -323,7 +257,7 @@ function save(show = false) {
   }
 }
 function note(s) {
-  $("toast").textContent = s;
+  $("toast").textContent = tr(s);
   $("toast").hidden = false;
   toastTime = t + 2.4;
 }
@@ -346,8 +280,9 @@ function beep(f = 520, d = 0.09) {
 const btn = (s, fn, g = false, icon = badge(s, fn)) =>
     `<button ${g ? 'class="gold"' : ""} onclick="${fn}">${glyph(icon)}<span>${s}</span></button>`,
   z = () => zone(p.x, p.y),
-  maxhp = () => 100 + p.level * 5 + p.skill[0] * 15,
-  maxmp = () => 60 + p.skill[1] * 10,
+  maxhp = () =>
+    100 + p.level * 5 + p.skill[0] * 15 + 10 * learn(65) + 25 * learn(69),
+  maxmp = () => 60 + p.skill[1] * 10 + 15 * learn(67),
   clock = () => p.day * 24 + p.time;
 function page(title, html, intro = false, type = "") {
   paused = true;
@@ -368,6 +303,7 @@ function page(title, html, intro = false, type = "") {
   panel.className = (intro ? "intro " : "") + type;
   $("panel").innerHTML =
     (intro ? "" : btnClose()) + (title ? `<h2>${title}</h2>` : "") + html;
+  translatePanel(panel);
   $("panel").scrollTop = scroll;
 }
 function btnClose() {
@@ -388,10 +324,12 @@ function resume() {
 }
 function start(n, h, j) {
   resetJourney();
+  room = guard = null;
   p = h === undefined ? load(n) : fresh(n, h, j);
   if (h !== undefined) {
-    p.name = $("heroName")?.value?.trim() || "ฮารุ";
+    p.name = $("heroName")?.value?.trim() || tr("ฮารุ");
     if (look && look.slot === n) {
+      for (const k of ["race", "height", "shape"]) p[k] = look[k] || 0;
       p.skin = look.skin;
       p.cut = look.cut;
       p.outfit = look.outfit;
@@ -406,11 +344,19 @@ function start(n, h, j) {
   combo = 0;
   lastSwing = -9;
   prepare(p);
+  if (p.bill) {
+    p.fine += p.bill + 18;
+    p.bill = 0;
+  }
   walked = 0;
   encounter = null;
   trail = [];
   dashUntil = enemyFreeze = 0;
   populate();
+  nextScene = 86;
+  scenery = null;
+  follower = null;
+  ensureView();
   discover();
   playing = true;
   cd = magic = blink = arc = wave = roll = 0;
@@ -444,7 +390,6 @@ function mission() {
             : "กลับไปหาระฆังที่ธารมรกต";
 }
 function journal() {
-  if (guestMode()) return partyPage();
   page(
     "บันทึกการเดินทาง",
     btn("รถด่วนข้ามโลก " + p.route + "/7", "routePage()", true, 36) +
@@ -718,9 +663,11 @@ function train(i) {
   menu(1);
 }
 function buildPage() {
+  if (room) return decorate();
   page(
     "สร้างที่จุดยืน",
-    btn("กระท่อม • ไม้ 12 แร่ 5 หนัง 1", "cabin()") +
+    btn("ที่ดิน", "landPage()", false, 31) +
+      btn("กระท่อม • ไม้ 12 แร่ 5 หนัง 1", "cabin()") +
       btn("กองไฟฟื้นเลือด • ไม้ 4", "build(1)") +
       btn("แปลงข้าว • ไม้ 2", "build(2)") +
       btn("โคมไฟ • แร่ 2", "build(3)") +
@@ -748,6 +695,7 @@ function build(k) {
     delete p.crops[id];
   } else {
     if (
+      (k === 5 && !canPlaceSeat(x, y)) ||
       tiles[id] !== "grass" ||
       (cells[id] && !(cells[id].type === "resource" && plotAt(x, y))) ||
       p.build[id]
@@ -820,7 +768,10 @@ function catchFish() {
   } else note("ปลาหลุดไปแล้ว");
 }
 const labels = {
-  vista: "ชมวิว",
+  road: "สำรวจ",
+  citizen: "คุย",
+  venue: "เข้า",
+  vista: "นั่ง",
   bench: "นั่ง",
   flowers: "ดอกไม้",
   fountain: "น้ำพุ",
@@ -841,12 +792,19 @@ const labels = {
 };
 function active(o) {
   return (
+    !(
+      (o.type === "venue" || o.type === "vista") &&
+      (p.build[o.id] || plotAt(o.x, o.y))
+    ) &&
+    !(o.type === "resource" && party.worldLoot?.[o.id] > clock()) &&
     !(p.loot[o.id] > clock()) &&
     !(["resource", "vista"].includes(o.type) && p.build[o.id])
   );
 }
 function built() {
-  return Object.entries(p.build).map(([id, k]) => ({
+  return Object.entries(
+    guestMode() ? { ...party.worldBuild, ...p.build } : p.build,
+  ).map(([id, k]) => ({
     id: +id,
     i: zone(id % N, Math.floor(id / N)),
     x: (id % N) + 0.5,
@@ -865,9 +823,10 @@ function built() {
   }));
 }
 function nearest() {
+  if (scenery && !scenery.done && dist(p, scenery) < 1.65) return scenery;
   let target,
     d = 1.65;
-  for (let o of localObjects(2).concat(built())) {
+  for (let o of localObjects(2).concat(built(), locals())) {
     if (Math.abs(o.x - p.x) > d || !active(o)) continue;
     let l = dist(o, p);
     if (l < d) {
@@ -880,13 +839,19 @@ function nearest() {
 function interact() {
   if (paused) return;
   if (room) return indoorAction();
-  if (guestMode()) return visitAction();
+
   if (sleeper()) return adoptSleeping();
   let o = nearest();
   if (!o) return note("เข้าใกล้ต้นไม้ แร่ แปลงผัก หรือชาวเมือง");
   let { type, id, i, sub } = o;
   beep(440);
   switch (type) {
+    case "venue":
+      return enterSite(o);
+    case "citizen":
+      return citizenAction(o);
+    case "road":
+      return participate();
     case "bench":
     case "vista":
       return restView(o);
@@ -901,9 +866,9 @@ function interact() {
     case "npc":
       return talk(i);
     case "shop":
-      return shop();
+      return enterSite({ ...o, type: "venue", sub: 9 });
     case "house":
-      return enterHome();
+      return enterHome(o);
     case "camp":
       p.hp = maxhp();
       p.mp = maxmp();
@@ -958,6 +923,8 @@ function interact() {
         2 +
         (sub < 2 ? learn(20 + sub) : 0) +
         (sub === 1 ? learn(31) : sub === 2 ? learn(32) : 0);
+      if (sharedArea())
+        sendPacket(party, { type: "collect", hero: publicHero(), id });
       p.inv[sub] += delta;
       p.loot[id] = clock() + 24;
       xp(3);
@@ -982,7 +949,8 @@ function alive(e) {
   return e.dead <= clock() && (e.j || !p.boss.includes(e.i));
 }
 function strike(r, damage, origin = p, angle = null) {
-  for (let e of dist(origin, p) > 20 ? units : nearUnits())
+  if (sharedArea()) sendHit(r, damage, origin, angle);
+  for (let e of dist(origin, p) > 20 ? units : combatUnits())
     if (
       Math.abs(e.x - origin.x) < r &&
       Math.abs(e.y - origin.y) < r &&
@@ -991,8 +959,8 @@ function strike(r, damage, origin = p, angle = null) {
     ) {
       if (
         angle !== null &&
-        dist(e, p) > 0.65 &&
-        Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - angle) < 0.35
+        dist(e, origin) > 0.65 &&
+        Math.cos(Math.atan2(e.y - origin.y, e.x - origin.x) - angle) < 0.35
       )
         continue;
       impact(e, damage);
@@ -1042,10 +1010,34 @@ function resetInput() {
   held = false;
   $("knob").style.transform = "";
 }
+function takeHit(e) {
+  p.hp -= Math.max(
+    2,
+    (e.j ? 9 : 22) +
+      Math.floor(e.i / 3) -
+      2 * p.armor -
+      2 * learn(66) -
+      3 * learn(68),
+  );
+  blink = 0.48;
+  beep(88);
+  burst(p, "#f67f63");
+  if (p.hp > 0) return false;
+  p.gold = Math.max(0, p.gold - 8);
+  p.hp = maxhp();
+  respawn();
+  note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
+  return true;
+}
 function update(dt) {
   if (hitNumbers.length)
     hitNumbers = hitNumbers.filter((n) => (n.life -= dt) > 0);
-  projectiles(dt);
+  if (!room) {
+    ensureView();
+    followPet(dt);
+    chase(dt);
+    projectiles(dt);
+  }
   livingTick(dt);
   for (let e of particles) {
     e.life -= dt;
@@ -1065,7 +1057,7 @@ function update(dt) {
     p.time = 0;
     morning();
   }
-  p.mp = Math.min(maxmp(), p.mp + dt * (4 + learn(28) * 2));
+  p.mp = Math.min(maxmp(), p.mp + dt * (4 + learn(28) * 2 + learn(61) * 3));
   let dx =
       ax +
       (keys.KeyD || keys.ArrowRight ? 1 : 0) -
@@ -1082,7 +1074,7 @@ function update(dt) {
   let speed =
     (((t < dashUntil
       ? 13
-      : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water"
+      : !room && tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water"
         ? 1.8
         : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "path" && !room
           ? 7
@@ -1091,17 +1083,15 @@ function update(dt) {
       Math.max(l, 1)) *
     (room ? 1 : rideSpeed());
   if (room) {
-    room.x = clamp(room.x + dx * speed, 0.45, room.w - 0.45);
-    room.y = clamp(room.y + dy * speed, 0.55, room.h - 0.45);
+    dining();
+    if (room.sitting) {
+      walking = false;
+      dx = dy = 0;
+    }
+    walkRoom(dx * speed, dy * speed);
   } else {
     p.x = clamp(p.x + dx * speed, 0.4, N - 0.4);
     p.y = clamp(p.y + dy * speed, 0.4, N - 0.4);
-    if (guestMode() && dist(p, party.friend) > 9) {
-      let f = party.friend,
-        d = dist(p, f);
-      p.x = f.x + ((p.x - f.x) * 9) / d;
-      p.y = f.y + ((p.y - f.y) * 9) / d;
-    }
     if (!p.vis.includes(z())) {
       p.vis.push(z());
       xp(22);
@@ -1109,102 +1099,107 @@ function update(dt) {
       save();
     }
     discover();
-    if (!guestMode()) roadEvents(dt, speed * l);
+    roadEvents(dt, speed * l, dx, dy);
     if (paused) return;
     if (held || keys.Space) attack();
-    if (!guestMode())
-      for (let e of nearUnits()) {
-        if (Math.abs(e.x - p.x) > 11 || Math.abs(e.y - p.y) > 11 || !alive(e))
-          continue;
-        let d = dist(e, p),
-          r = e.j ? 1.2 : 2.2;
-        if (e.beast) {
-          if (d < 10 && !(e.nap > t)) wander(e, d, dt);
-          continue;
-        }
-        if (scorch(e) || t < enemyFreeze) continue;
-        e.delay -= dt;
+    if (sharedArea() && blink <= 0 && !insideWard(p))
+      for (let e of party.mobs) {
         if (
-          (!e.j || e.kind === 4 || e.kind === 8) &&
-          d < 5 &&
-          d > 2 &&
-          t > (e.fireAt || 0)
+          !e.beast &&
+          e.wind > 0 &&
+          e.wind < 0.15 &&
+          dist(p, e) < (e.j ? 1.2 : 2.2)
         ) {
-          shoot(e, p, true);
-          e.fireAt = t + 2.5;
-        }
-        if (e.wind > 0) {
-          e.wind -= dt;
-          if (e.wind <= 0 && d < r && blink <= 0 && !insideWard(p)) {
-            p.hp -= Math.max(
-              2,
-              (e.j ? 9 : 22) + Math.floor(e.i / 3) - 2 * p.armor,
-            );
-            blink = 0.48;
-            beep(88);
-            burst(p, "#f67f63");
-            if (p.hp <= 0) {
-              p.gold = Math.max(0, p.gold - 8);
-              p.hp = maxhp();
-              respawn();
-              note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
-              return;
-            }
-          }
-        } else if (d < r - 0.25 && e.delay <= 0) {
-          e.wind = e.j ? 0.4 : 0.72;
-          e.delay = 1.65;
-        } else if (d < (e.j ? (e.kind === 7 ? 6 : 4.6) : 5) && d > r - 0.3) {
-          let v =
-            (dt *
-              (e.j
-                ? e.kind === 7
-                  ? 3.3
-                  : e.kind === 1
-                    ? 2.2
-                    : e.kind === 2
-                      ? 0.95
-                      : 1.35
-                : 1.12)) /
-            d;
-          e.x += (p.x - e.x) * v;
-          e.y += (p.y - e.y) * v;
-          scorch(e);
-        } else if (d > 6) {
-          e.x = e.sx;
-          e.y = e.sy;
+          takeHit(e);
+          break;
         }
       }
+    for (let e of nearUnits()) {
+      if (sharedArea() && !e.bandit) continue;
+      if (Math.abs(e.x - p.x) > 11 || Math.abs(e.y - p.y) > 11 || !alive(e))
+        continue;
+      let d = dist(e, p),
+        r = e.j ? 1.2 : 2.2;
+      if (e.beast) {
+        if (d < 10 && !(e.nap > t)) wander(e, d, dt);
+        continue;
+      }
+      if (scorch(e) || t < enemyFreeze) continue;
+      e.delay -= dt;
+      if (
+        (!e.j || e.kind === 4 || e.kind === 8) &&
+        d < 5 &&
+        d > 2 &&
+        t > (e.fireAt || 0)
+      ) {
+        shoot(e, p, true);
+        e.fireAt = t + 2.5;
+      }
+      if (e.wind > 0) {
+        e.wind -= dt;
+        if (e.wind <= 0 && d < r && blink <= 0 && !insideWard(p)) {
+          if (takeHit(e)) return;
+        }
+      } else if (d < r - 0.25 && e.delay <= 0) {
+        e.wind = e.j ? 0.4 : 0.72;
+        e.delay = 1.65;
+      } else if (d < (e.j ? (e.kind === 7 ? 6 : 4.6) : 5) && d > r - 0.3) {
+        let v =
+          (dt *
+            (e.j
+              ? e.kind === 7
+                ? 3.3
+                : e.kind === 1
+                  ? 2.2
+                  : e.kind === 2
+                    ? 0.95
+                    : 1.35
+              : 1.12)) /
+          d;
+        e.x += (p.x - e.x) * v;
+        e.y += (p.y - e.y) * v;
+        scorch(e);
+      } else if (d > 6) {
+        e.x = e.sx;
+        e.y = e.sy;
+      }
+    }
   }
   hotbar();
   radar();
   let o = room ? null : nearest();
   let action = o ? labels[o.type] : "สำรวจ";
-  if (guestMode() && !["resource", "vista", "bench"].includes(o?.type))
-    action = "ส่งใจ";
-  if (!guestMode() && !room && sleeper()) action = "รับเลี้ยง";
-  if (room) action = roomTarget()?.type || "สำรวจ";
+  if (!room && sleeper()) action = "รับเลี้ยง";
+  if (room) action = room.sitting ? "ลุกขึ้น" : roomTarget()?.type || "สำรวจ";
+  action = tr(action);
   if ($("context").textContent !== action) $("context").textContent = action;
-  let hint = o
-    ? (o.type === "resource"
-        ? items[o.sub]
-        : o.type === "npc"
-          ? names[o.i]
-          : labels[o.type]) + ""
-    : room
-      ? "บ้าน Lv." + p.house + " • ช่าง ↗ ประตู ↓"
-      : direction();
+  let hint =
+    placeTitle(o) ||
+    (o
+      ? (o.type === "resource"
+          ? items[o.sub]
+          : o.type === "npc"
+            ? names[o.i]
+            : labels[o.type]) + ""
+      : room
+        ? roomHint()
+        : direction());
   if (!room) hint = fieldHint(hint);
-  if ($("hint").textContent !== hint) $("hint").textContent = hint;
+
   if (party.accepted && party.friend && !guestMode() && !p.pin) {
     const apart = dist(p, party.friend);
-    if (apart > 5)
-      $("hint").textContent = "เพื่อนอยู่ห่าง " + Math.round(apart) + " ช่อง";
+    if (!o && !room && apart > 5)
+      hint =
+        lang === "th"
+          ? "เพื่อนอยู่ห่าง " + Math.round(apart) + " ช่อง"
+          : "Friend · " + Math.round(apart) + " tiles";
   }
+  hint = tr(hint);
+  if ($("hint").textContent !== hint) $("hint").textContent = hint;
   let hudText = `${actor(p, "avatar")}<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
   if (hudText !== previousHud) {
     previousHud = hudText;
-    $("top").innerHTML = hudText;
+    $("top").innerHTML = tr(hudText);
   }
   p.auto += dt;
   if (p.auto >= 10) {
@@ -1262,7 +1257,7 @@ function controls() {
       return;
     }
     if (paused || e.repeat) return;
-    if (/^Digit[1-4]$/.test(e.code)) quick(+e.code.slice(-1) - 1);
+    if (/^Digit[0-9]$/.test(e.code)) quick((+e.code.slice(-1) + 9) % 10);
     keys[e.code] = true;
     ({
       KeyE: interact,
@@ -1315,7 +1310,7 @@ function ring(x, y, r, col) {
   c.stroke();
 }
 function resize() {
-  let s = clamp((Math.min(innerHeight, innerWidth) / 270) * zoom, 0.8, 6);
+  let s = clamp((Math.min(innerHeight, innerWidth) / 270) * zoom, 0.62, 6);
   W = cv.width = Math.round(innerWidth / s);
   H = cv.height = Math.round(innerHeight / s);
   c.imageSmoothingEnabled = false;
@@ -1332,6 +1327,21 @@ function tile(x, y) {
   box(a, b, T, T, water ? "#318597" : road ? "#d9a86b" : pal[1]);
   if (water) {
     box(a, b, T, T, "#246889");
+    if (quality === 2) {
+      let v = clamp((Math.abs(p.time - 12) - 3) / 3, 0, 1);
+      for (let j = 0; j < 4; j++) {
+        let d = Math.sin(t * 1.7 + y + j),
+          h = 2 + j * 7;
+        box(
+          a + 8 + 5 * d,
+          b + h,
+          5 + j * 2,
+          1,
+          v > 0.4 ? "#f6cb9069" : "#b0ffff69",
+        );
+        box(a + 11 + 6 * d, b + h + 1, 8, 2, "#3aa1ac4a");
+      }
+    }
     for (let j = 0; j < 6; j++) {
       let f = rand(x, y, j);
       box(
@@ -1474,6 +1484,12 @@ function renderObject(o) {
     i = o.i;
   oval(x + 7, y + 2, 18, 6, "#15323855");
   switch (o.type) {
+    case "venue":
+      return facade(o, x, y);
+    case "citizen":
+      return drawCitizen(o, x, y);
+    case "road":
+      return drawScene(o, x, y);
     case "vista":
     case "bench":
     case "flowers":
@@ -1500,6 +1516,16 @@ function renderObject(o) {
       break;
     case "house":
       house(x, y, i);
+      if (p.homes[o.id]) {
+        let h = p.homes[o.id];
+        for (let j = 0; j < 7; j++)
+          box(x - 40 + j * 3, y - 32 - j * 4, 80 - j * 6, 3, timbers[h.roof]);
+        if (h.plan === 2) {
+          box(x - 10, y - 64, 20, 20, ink);
+          box(x - 7, y - 61, 14, 14, "#ffdf88");
+          box(x - 1, y - 62, 2, 15, ink);
+        }
+      }
       break;
     case "resource":
       if (!o.sub) tree(x, y, i, o.id);
@@ -1614,6 +1640,7 @@ function draw() {
     $("boss").hidden = true;
     return interior();
   }
+  ensureView();
   cx = Math.round(p.x * T - W / 2);
   cy = Math.round(p.y * T - H / 2 - elevation(p.x, p.y));
   box(0, 0, W, H, "#194862");
@@ -1630,16 +1657,24 @@ function draw() {
       terrain(x, y);
   plotsDraw();
   wardArt();
-  if (encounter) person(X(encounter.x), Y(encounter.y), 1, "#ffc352");
+  if (encounter && !scenery)
+    person(X(encounter.x), Y(encounter.y), 1, "#ffc352");
   const near = (o) =>
     X(o.x) > -50 && Y(o.y) > -25 && X(o.x) < W + 50 && Y(o.y) < H + 110;
-  let list = localObjects(Math.ceil(Math.max(W, H) / 64) + 5)
-    .filter((o) => near(o) && active(o))
+  let list = locals()
+    .filter(near)
     .concat(
-      built().filter(near),
-      worldUnits().filter((e) => near(e) && alive(e)),
+      localObjects(Math.ceil(Math.max(W, H) / 64) + 5)
+        .filter((o) => near(o) && active(o))
+        .concat(
+          built().filter(near),
+          worldUnits().filter((e) => near(e) && alive(e)),
+        ),
     );
   list.push(p);
+  for (let o of list)
+    if (["venue", "house", "shop"].includes(o.type)) approachLane(o);
+  groundShadows(list);
   list.sort((a, b) => a.y - b.y);
   let x = X(p.x),
     y = Y(p.y) - elevation(p.x, p.y);
@@ -1647,16 +1682,28 @@ function draw() {
     if (o === p) continue;
     c.save();
     c.translate(0, -elevation(o.x, o.y));
-    if (o.y > p.y && Math.abs(o.x - p.x) < 1.4 && o.y - p.y < 2.35)
+    if (
+      ["house", "venue", "shop", "resource"].includes(o.type) &&
+      o.y > p.y &&
+      Math.abs(o.x - p.x) < 1.4 &&
+      o.y - p.y < 2.35
+    )
       c.globalAlpha = 0.55;
+    if (o.type === "resource" && scenery && dist(o, scenery) < 1.7) {
+      c.restore();
+      continue;
+    }
     if (o.type) renderObject(o);
     else monster(o);
     c.restore();
   }
   drawPartner();
-  y -= companion(x, y);
+  if (vista) {
+    x = X(vista.x);
+    y = Y(vista.y) - elevation(vista.x, vista.y) - 6;
+  } else y -= companion(x, y);
   if (!p.riding) oval(x, y, 11, 4, "#16214369");
-  if (blink <= 0 || Math.floor(t * 18) % 2 || t < dashUntil)
+  if (vista || blink <= 0 || Math.floor(t * 18) % 2 || t < dashUntil)
     person(
       x,
       y +
@@ -1668,67 +1715,26 @@ function draw() {
       "#df3e3a",
       walking,
     );
-  combatFX(x, y);
+  if (!vista) combatFX(x, y);
   bossHUD(list);
   battleInfo();
   if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
-  for (let s of shots) {
-    oval(
-      X(s.x),
-      Y(s.y) - elevation(s.x, s.y) - 8,
-      4,
-      4,
-      s.hostile ? "#ff6f45" : s.dart ? "#91ffe4" : "#ffeb8d",
-    );
-  }
+  for (let s of shots) bolt(s);
   for (let v of particles)
     box(X(v.x), Y(v.y) - elevation(v.x, v.y) - 10, 3, 3, v.color);
-  let dark = clamp((Math.abs(p.time - 12) - 4) / 4, 0, 1);
-  if (dark) {
-    box(0, 0, W, H, `rgba(12,12,55,${dark * 0.57})`);
-    glow(x, y, 90, "#ffcf654d");
-    for (let o of list)
-      if (["lamp", "fire", "house", "shop"].includes(o.type))
-        glow(X(o.x), Y(o.y) - 18, 60, "#ffb64066");
-  }
-  if (quality === 2) {
-    if (!dark && p.weather === 0) {
-      for (let i = 0; i < 4; i++) {
-        c.save();
-        c.translate(
-          ((i * 145 + Math.sin(t * 0.27) * 30 - cx * 0.4) % (W + 150)) + 55,
-          0,
-        );
-        c.transform(1, 0, -0.32, 1, 0, 0);
-        box(0, 0, 50, H, "#fff2a414");
-        box(58, 0, 6, H, "#fffad615");
-        c.restore();
-      }
-    }
-    for (let o of list)
-      if (o.type === "obelisk" || o.type === "chest" || o.type === "portal")
-        glow(X(o.x), Y(o.y) - 18, 38, "#fff59257");
-  }
+  lighting(list, x, y);
   motes();
   ambient();
   let focus = nearest();
-  if (focus) marker(focus);
+  if (focus && !vista && arc <= 0 && wave <= 0) marker(focus);
   if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
-  for (
-    let j = 0;
-    j < (p.weather === 1 ? [38, 100, 156][quality] : [4, 18, 44][quality]);
-    j++
-  ) {
-    let u = (j * 101 + t * 9) % W,
-      v = (j * 57 + t * (p.weather === 1 ? 210 : 6)) % H;
-    box(
-      u,
-      v,
-      1,
-      p.weather === 1 ? 7 : 2,
-      p.weather === 1 ? "#c5e6fd99" : "#ffe899cd",
-    );
-  }
+  if (p.weather === 1)
+    for (let j = 0; j < [38, 100, 156][quality]; j++) {
+      let u = (j * 101 + t * 9) % W,
+        v = (j * 57 + t * 210) % H;
+      box(u, v, 1, 7, "#c5e6fd99");
+      if (quality === 2 && j % 8 === 0) oval(u, H - v, 3, 1, "#d9ffff55");
+    }
 }
 let nextPaint = 0;
 function frame(now) {
@@ -1748,7 +1754,7 @@ function frame(now) {
   if (film) cinema();
   else if (!playing) titleArt();
   else if (voyage) travelArt();
-  else if (vista) panorama();
+  else if (vista) draw();
   else if (!paused) draw();
   if (fishStart) $("line").style.marginLeft = bob() + "%";
   if (t > toastTime) $("toast").hidden = true;
@@ -1854,7 +1860,7 @@ function shoot(from, to, hostile) {
 function projectiles(dt) {
   for (let s of shots) {
     s.life -= dt;
-    let v = s.hostile ? 3 : 8;
+    let v = s.hostile ? 3 : 8 + 2 * learn(56);
     s.x += s.dx * v * dt;
     s.y += s.dy * v * dt;
     if (s.dart) {
@@ -1868,13 +1874,13 @@ function projectiles(dt) {
         continue;
       }
       if (dist(p, s) < 0.52 && blink <= 0) {
-        p.hp = Math.max(1, p.hp - 9);
+        p.hp = Math.max(1, p.hp - 9 + 3 * learn(68));
         blink = 0.32;
         s.life = 0;
         beep(96);
       }
     } else if (
-      nearUnits().some(
+      combatUnits().some(
         (e) => Math.abs(s.x - e.x) < 0.55 && alive(e) && dist(s, e) < 0.55,
       )
     ) {
@@ -1978,19 +1984,15 @@ p = prepare(fresh(1, 0, 0));
 resize();
 controls();
 mobile();
+initControls();
+staticLanguage();
 window.onresize = () => {
   resize();
   if (film) cinema();
-  else if (vista) panorama();
+  else if (vista) draw();
   else if (playing) draw();
   else titleArt();
   arrange();
 };
 titleScreen();
 requestAnimationFrame(frame);
-// Paint the title first. If someone starts immediately, start() prepares the map instead.
-requestAnimationFrame(() =>
-  requestAnimationFrame(() => {
-    if (!tiles.length) populate();
-  }),
-);

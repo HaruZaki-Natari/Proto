@@ -18,11 +18,11 @@ function titleScreen() {
   let open = slots.find((i) => !load(i));
   page(
     "",
-    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.6</p></div><div class="homeActions">' +
+    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.7</p></div><div class="homeActions">' +
       (frontHero
         ? card(
             actor(frontHero),
-            "เล่นต่อ · " + esc(frontHero.slotName || frontHero.name),
+            "เล่นต่อ · " + named(frontHero.slotName || frontHero.name),
             "start(" + last + ")",
             true,
             zones[zone(frontHero.x, frontHero.y)] + " • Lv." + frontHero.level,
@@ -42,7 +42,9 @@ function titleScreen() {
       btn("เล่นกับเพื่อน", "onlineInfo()", false, 36) +
       btn("สำรองเซฟ", "backupMenu()", false, 33) +
       btn("ตั้งค่า", "videoPage()", false, 26) +
-      "</div><small>เล่นคนเดียวได้แบบออฟไลน์</small></div>",
+      '</div><button class="language" onclick="languagePage()">◎　' +
+      languageName() +
+      "　⌄</button><small>เล่นคนเดียวได้แบบออฟไลน์</small></div>",
     true,
     "startScreen",
   );
@@ -57,7 +59,7 @@ function titleScreen() {
 function onlineInfo() {
   page(
     "",
-    "<h2>ชวนเพื่อนมาที่โลกของคุณ</h2><p>เลือกตัวละครแล้วเปิด กระเป๋า → ระบบ → ชวนเพื่อน</p><p>เจ้าบ้านเปิดห้อง ส่งรหัสให้เพื่อน จากนั้นเพื่อนใส่รหัสและเจ้าบ้านกดยอมรับ</p><small>เล่นคู่ผ่านอินเทอร์เน็ต • ความคืบหน้าในโลกที่ไปเยือนจะอยู่กับเจ้าบ้าน</small><br>" +
+    "<h2>ชวนเพื่อนมาที่โลกของคุณ</h2><p>เลือกตัวละครแล้วเปิด กระเป๋า → ระบบ → ชวนเพื่อน</p><p>เจ้าบ้านเปิดห้อง ส่งรหัสให้เพื่อน จากนั้นเพื่อนใส่รหัสและเจ้าบ้านกดยอมรับ</p><small>เล่นคู่ผ่านอินเทอร์เน็ต • เก็บความก้าวหน้าแยกเซฟ</small><br>" +
       btn("เลือกเซฟ", "slotScreen(0)", true) +
       btn("กลับ", "titleScreen()"),
     true,
@@ -86,7 +88,7 @@ function slotScreen(second = slotPage) {
             '<div class="saveRow">' +
             card(
               s ? actor(s) : glyph(23),
-              s ? esc(s.slotName || s.name) : "เริ่มการเดินทาง",
+              s ? named(s.slotName || s.name) : "เริ่มการเดินทาง",
               s ? "start(" + n + ")" : "create(" + n + ",0)",
               false,
               "ช่อง " +
@@ -122,7 +124,7 @@ function slotTools(n, ask = false) {
     "<h2>ช่อง " +
       n +
       " · " +
-      esc(s.name) +
+      named(s.name) +
       "</h2>" +
       actor(s) +
       "<p>" +
@@ -159,7 +161,7 @@ function copySlot(n) {
   let id = slots.find((i) => !load(i));
   if (!id) return note("ใช้ครบหกช่องแล้ว");
   let s = load(n);
-  s.slotName = (s.slotName || s.name).slice(0, 16) + " · สำเนา";
+  s.slotName = (s.slotName || s.name).slice(0, 16) + " · " + tr("สำเนา");
   if (storeSlot(id, s)) slotScreen(id > 3 ? 1 : 0);
 }
 function deleted(n) {
@@ -203,7 +205,7 @@ function backupMenu() {
             "ช่อง " + n,
             "exportSlot(" + n + ")",
             false,
-            esc(load(n).slotName || load(n).name),
+            named(load(n).slotName || load(n).name),
           ),
         )
         .join("") +
@@ -280,6 +282,12 @@ function readBackup(data) {
     outfit: 5,
     weapon: 4,
     weather: 2,
+    race: 19,
+    height: 4,
+    shape: 4,
+    hat: 12,
+    scarf: 12,
+    back: 12,
     route: 7,
     cast: 3,
   }))
@@ -287,8 +295,12 @@ function readBackup(data) {
   check(
     s.level >= 1 &&
       s.day >= 1 &&
-      s.hot.length === 4 &&
-      s.hot.every((n) => n === null || [0, 1, 2, 3, 4, 7, 8].includes(n)) &&
+      [4, 10].includes(s.hot.length) &&
+      s.hot.every(
+        (n) =>
+          n === null ||
+          [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(n),
+      ) &&
       s.skill.length === 3 &&
       s.inv.length > 0,
   );
@@ -300,7 +312,7 @@ function readBackup(data) {
     gates: 35,
     relics: 35,
     unlocked: 4,
-    nodes: 44,
+    nodes: 74,
     tales: 19,
     camps: width * width - 1,
     views: width * width - 1,
@@ -360,6 +372,46 @@ function readBackup(data) {
         (!s.riding || mounts.includes(s.pets[s.buddy]?.kind)),
     );
   }
+  if ("closet" in s)
+    check(
+      Array.isArray(s.closet) &&
+        s.closet.length <= 36 &&
+        s.closet.every((n) => int(n, 36, 1)),
+    );
+  if ("favors" in s)
+    check(
+      s.favors &&
+        typeof s.favors === "object" &&
+        !Array.isArray(s.favors) &&
+        Object.entries(s.favors).every(
+          ([key, v]) => int(+key, 1100000) && int(v, Number.MAX_SAFE_INTEGER),
+        ),
+    );
+  for (let k of ["fine", "bill"])
+    if (k in s) check(int(s[k], Number.MAX_SAFE_INTEGER));
+  if ("lessons" in s)
+    check(Array.isArray(s.lessons) && s.lessons.every((n) => int(n, 14, 9)));
+  if ("homes" in s) {
+    check(s.homes && typeof s.homes === "object" && !Array.isArray(s.homes));
+    for (let [address, h] of Object.entries(s.homes))
+      check(
+        int(+address, N * N - 1) &&
+          h &&
+          int(h.theme, 5) &&
+          int(h.plan, 2) &&
+          int(h.roof, 5) &&
+          h.decor &&
+          typeof h.decor === "object" &&
+          !Array.isArray(h.decor) &&
+          Object.entries(h.decor).every(
+            ([id, n]) =>
+              int(+id, 149) &&
+              id % 100 < 50 &&
+              !reserved(id % 100) &&
+              int(n, 24, 1),
+          ),
+      );
+  }
   return prepare(expandSave(s));
 }
 function importText(data) {
@@ -385,18 +437,7 @@ function titleArt() {
     let x = W * 0.86,
       y = H * 0.94;
     box(x - 38, y, 76, 12, "#26223c");
-    if ($("actors").naturalWidth)
-      c.drawImage(
-        $("actors"),
-        headCol(frontHero) * 32,
-        (frontHero.outfit || 0) * 240,
-        32,
-        40,
-        x - 16,
-        y - 37,
-        32,
-        40,
-      );
+    figure(frontHero, x, y);
     let a = frontHero.pets?.[frontHero.buddy];
     if (a) spritePet(a.kind, x - 27, y, false);
   }
@@ -544,109 +585,6 @@ function railway() {
     }
   }
 }
-function panorama() {
-  let i = z(),
-    theme = (i + Math.floor(vista.x) + Math.floor(vista.y) * 2) % 6,
-    night = p.time >= 18 || p.time < 6,
-    x = Math.floor(W * 0.51),
-    y = Math.floor(H * 0.84);
-  skyline();
-  box(0, 0, W, H, palettes[i][1] + "2c");
-  trainSky(i, night);
-  if (theme % 3 !== 1) {
-    cloudCastle(
-      W * 0.35,
-      H * 0.46 + Math.sin(t) * 2,
-      Math.min(1.45, W / 260),
-      i,
-    );
-    cloudCastle(W * 0.57, H * 0.32 + Math.cos(t) * 3, 0.58, i + 1);
-  }
-  if (theme === 1 || theme === 4) {
-    for (let j = 0; j < 6; j++) {
-      let u = W * (0.25 + 0.1 * j),
-        v = H * 0.73;
-      for (let k = 0; k < 4 + (j % 3); k++) {
-        box(u - 7, v - k * 10 - 12, 14, 11, "#472c57");
-        box(u - 4, v - k * 10 - 9, 3, 4, "#ffcd6d");
-        box(u + 2, v - k * 10 - 9, 3, 4, "#ff9770");
-        for (let l = 0; l < 5; l++)
-          box(
-            u - 4 - 2 * l,
-            v - k * 10 - 17 + l,
-            8 + l * 4,
-            1,
-            l === 4 ? "#de7860" : "#372848",
-          );
-      }
-    }
-  }
-  if (theme % 2 === 0) railway();
-  if (theme === 3 || theme === 5) {
-    for (let j = 0; j < 26; j++) {
-      let u = rand(j, 77) * W,
-        v = H * 0.81 - ((rand(j, 19) * H + t * 5) % (H * 0.8));
-      glow(u, v, 11, "#ff8f42b5");
-      box(u - 2, v - 4, 5, 7, "#ff935d");
-      box(u - 1, v - 2, 3, 4, "#ffeca1");
-      box(u - 2, v + 3, 5, 1, "#5f365b");
-    }
-  }
-  for (let j = -8; j <= 8; j++) {
-    let u = x + j * 18;
-    box(u - 9, y, 18, H, "#281e37");
-    box(u - 8, y + 3, 16, 9, "#663444");
-    box(u - 9, y, 18, 3, "#dc8961");
-    box(u - 7, y + 3, 14, 1, "#ab5160");
-    box(u - 8, y + 12, 17, 2, "#462439");
-    if (!(j % 3)) {
-      box(u - 6, y + 14, 12, H, "#241f39");
-      box(u - 5, y + 14, 2, H, "#4a3350");
-    }
-  }
-  for (let d of [-1, 1]) {
-    let u = x + d * 79;
-    box(u - 3, y - 48, 6, 50, "#211937");
-    box(u - 1, y - 48, 2, 47, "#b96a55");
-    box(u - 13, y - 49, 26, 4, "#3b2242");
-    box(u - 9, y - 52, 18, 3, "#db735e");
-    for (let k = 0; k < 4; k++) {
-      let a = u + d * (k + 1) * 17;
-      box(a - 5, y - 25, 10, 26, "#2b1d39");
-      box(a - 5, y - 25, 10, 3, "#bd6254");
-    }
-    box(u - 9, y - 41, 18, 4, "#271832");
-    box(u - 7, y - 37, 14, 15, "#ff7854");
-    box(u - 4, y - 36, 8, 13, "#ffdd80");
-    box(u - 9, y - 22, 18, 3, "#321938");
-    glow(u, y - 30, 32, "#ff94268c");
-  }
-  park("vista", x, y);
-  let a = p.pets[p.buddy];
-  if (a) spritePet(a.kind, x - 32, y, false);
-  c.save();
-  c.translate(x, y - 7);
-  if ($("actors").naturalWidth || $("actors").width)
-    c.drawImage(
-      $("actors"),
-      headCol(p) * 32,
-      (p.outfit * 6 + 3) * 40,
-      32,
-      37,
-      -16,
-      -33,
-      32,
-      34,
-    );
-  c.restore();
-  if (party.friend) friendArt(party.friend, x + 39, y);
-  for (let j = 0; j < 32; j++) {
-    let u = rand(j, i) * W,
-      v = H * (0.61 + rand(i, j) * 0.35) + Math.sin(t + j) * 9;
-    glow(u, v, 6, "#fff871aa");
-    box(u, v, 1, 2, "#fffada");
-  }
-}
 function windForm(a, x, y) {
   const col = ["#ffd06c", "#d797ff", "#8affbb"][a];
   glow(x, y, 49, col + "88");
@@ -757,6 +695,10 @@ function restView(o) {
     save();
   }
   vista = o;
+  facingNorth = false;
+  blink = 0;
+  dashUntil = arc = wave = 0;
+  trail = [];
   resetInput();
   paused = true;
   $("hud").hidden = $("shade").hidden = true;
@@ -766,8 +708,11 @@ function restView(o) {
     zones[z()] +
     "　✦　" +
     (p.time >= 18 || p.time < 6 ? "ใต้ดาวดวงเดียวกัน" : "พักสักครู่");
+  translatePanel($("journeyLabel"));
+  translatePanel($("returnView"));
   $("journeyLabel").hidden = false;
-  panorama();
+  walking = false;
+  draw();
 }
 function endView() {
   vista = null;

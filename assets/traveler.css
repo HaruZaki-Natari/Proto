@@ -1,0 +1,483 @@
+/* Brass trim, sea glass and midnight ink. */
+#panel,
+#panel.intro {
+  --frame: #405978;
+  --jade: #8ce7d1;
+  --trim: #ffd592;
+  border: 1px solid #829aae;
+  background: linear-gradient(150deg, #203652f7, #101b30fa 50%, #14253dfc);
+  border-radius: 13px;
+  box-shadow:
+    0 14px 44px #03091696,
+    inset 0 0 0 3px #111d34,
+    inset 0 0 0 4px #5e6f8544;
+  scrollbar-color: #7694a7 #102036;
+  scrollbar-width: thin;
+}
+#panel button,
+#panel.intro button {
+  border-width: 1px;
+  border-radius: 8px;
+  color: #f8ecd5;
+  background: linear-gradient(#2a455f, #1c324c);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 2px 0 #0a1428;
+  font-weight: 500;
+  line-height: 1.3;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+#panel :is(button.gold, button.chosen),
+#panel.intro button.gold,
+#panel.intro button.chosen {
+  background: linear-gradient(#ffe8ac, #f2b86e);
+  border-color: #fff1c2;
+  color: #382338;
+  box-shadow:
+    inset 0 -3px #ca864b,
+    0 2px 0 #110f27;
+}
+#panel .chosen small,
+#panel .gold small {
+  color: #633c30;
+}
+#panel small {
+  color: #bacfdb;
+}
+#panel h3 {
+  font-size: 14px;
+  color: #9ee7d5;
+  margin: 12px 0 6px;
+  text-align: left;
+  letter-spacing: 0.3px;
+}
+#panel h2 {
+  font-size: clamp(17px, 3vw, 22px);
+  padding-right: 32px;
+}
+#panel .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 8px;
+}
+#panel .tiles button {
+  min-height: 66px;
+  gap: 5px;
+  padding: 8px 5px;
+  margin: 0;
+  font-size: 13px;
+}
+#panel .tiles button .glyph {
+  width: 30px;
+  height: 30px;
+}
+#panel .tiles button span {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+}
+#panel #close {
+  border-radius: 50%;
+  top: 5px;
+  right: 5px;
+  min-height: 37px;
+  background: #12243c;
+  z-index: 9;
+}
+#panel.startScreen {
+  background: linear-gradient(155deg, #172041ed, #0a1728eb);
+  border: 1px solid #ffd891;
+  backdrop-filter: blur(3px);
+}
+#panel.startScreen h1 {
+  letter-spacing: 2px;
+  color: #ffdc90;
+}
+#panel.startScreen .language {
+  width: 100%;
+  margin: 1px 0 7px;
+  font-size: 14px;
+  background: #0d1e33;
+  border-color: #4c807f;
+  color: #9bead5;
+}
+#panel.startScreen p {
+  margin: 4px auto 11px;
+  font-size: 13px;
+  color: #b9e2ef;
+}
+#panel.backpack {
+  padding-top: 16px;
+}
+#panel .bag nav,
+.design {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #12213a;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  margin: 0 0 8px;
+  align-items: stretch;
+}
+#panel .bag nav {
+  margin-right: 42px;
+}
+#panel .bag nav button,
+#panel .design button {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  margin: 0;
+  padding: 6px 2px;
+  min-height: 44px;
+  gap: 3px;
+}
+#panel .bag nav .glyph {
+  width: 22px;
+  height: 22px;
+}
+#panel .bag section {
+  min-width: 0;
+  max-height: 78dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  padding: 0 3px 8px;
+}
+#panel .pack {
+  gap: 6px;
+}
+#panel .empty {
+  border: 1px dashed #425570;
+  border-radius: 7px;
+  box-shadow: none;
+  background: #102037b0;
+}
+#panel .bagTip {
+  font-size: 13px;
+  padding: 8px 3px;
+  color: #a8c7d4;
+}
+#panel .bag aside {
+  background: #0b192d80;
+  padding: 7px;
+  border-radius: 8px;
+}
+#panel .caption {
+  font-size: 12px;
+}
+.actor {
+  position: relative;
+  scale: var(--sx, 1) var(--sy, 1);
+  transform-origin: 50% 80%;
+  isolation: isolate;
+}
+.actor > b {
+  position: absolute;
+  top: -10%;
+  left: -25%;
+  width: 150%;
+  height: 120%;
+  background: url(crests.png) no-repeat;
+  background-size: 800% 700%;
+  image-rendering: pixelated;
+}
+#panel .picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 7px;
+}
+#panel .size20 {
+  grid-template-columns: repeat(auto-fill, minmax(83px, 1fr));
+}
+#panel .picks button {
+  position: relative;
+  padding: 9px 1px 6px;
+  margin: 0;
+  min-height: 78px;
+  font-size: 12px;
+}
+#panel .picks .actor {
+  width: 41px;
+  height: 51px;
+}
+#panel .studio #options {
+  min-width: 0;
+  max-height: 66dvh;
+  padding: 0 5px 9px;
+}
+#panel .stage {
+  border-radius: 7px;
+}
+#panel .stage .model {
+  bottom: 16%;
+}
+#panel .range {
+  display: flex;
+  gap: 4px;
+}
+#panel .range button {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  padding: 3px;
+  margin: 0;
+}
+#panel .quickGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+#panel .quickGrid button {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0;
+  gap: 3px;
+  font-size: 12px;
+}
+#hud #belt {
+  gap: 2px;
+}
+#hud #belt button {
+  border-radius: 6px;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  font-size: 14px;
+  padding: 0;
+  background: #0b1c30d4;
+  border-color: #8096a88c;
+  color: #91a9bf;
+  box-shadow: 0 1px #020d20;
+}
+#hud #belt button.gold {
+  border: 2px solid #ffe1a1;
+  background: #504336ed;
+  box-shadow: 0 0 7px #ffbc566b;
+  color: #ffe196;
+}
+#belt small,
+#belt b {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  font-size: 9px;
+  line-height: 1;
+  text-shadow: 1px 1px #000;
+}
+#belt b {
+  color: white;
+  top: auto;
+  left: auto;
+  right: 1px;
+  bottom: 1px;
+  background: #0a172bdd;
+  padding: 2px;
+  font-size: 10px;
+}
+#hud #belt .glyph {
+  width: 65%;
+  height: auto;
+  aspect-ratio: 1;
+}
+#hud #hint {
+  max-width: 50%;
+  padding: 5px 9px;
+  border-radius: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#hud #top {
+  font-size: clamp(10px, 2vmin, 13px);
+  letter-spacing: 0;
+  border: 1px solid #73a5ac70;
+  border-radius: 9px;
+  max-width: 65%;
+  overflow: hidden;
+  background: #0e1c32da;
+}
+#hud .move:not(#stick) {
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+#hud .move span {
+  font-size: 10px;
+}
+#hud .move .glyph {
+  width: 48%;
+}
+#panel .floorPlan {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  max-width: 500px;
+  margin: 12px auto;
+  gap: 2px;
+  background: #0b1423;
+  padding: 4px;
+  border-radius: 8px;
+}
+#panel .floorPlan button {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: #745142;
+}
+#panel .floorPlan .glyph {
+  width: 75%;
+  height: auto;
+  aspect-ratio: 1;
+}
+#panel .floorPlan button:disabled {
+  background: #132541;
+}
+#panel .floorPlan button.chosen {
+  background: #618b7a;
+  border-color: #adffca;
+}
+@media (max-width: 660px) {
+  #panel .bag nav {
+    margin-right: 0;
+  }
+  #panel .bag aside {
+    padding-right: 37px;
+  }
+  #panel .bag section {
+    max-height: calc(90dvh - 155px);
+  }
+  #panel .bag .stage {
+    height: 108px;
+  }
+  #panel .studio #options {
+    max-height: calc(90dvh - 222px);
+  }
+  #panel .bag nav .glyph {
+    display: none;
+  }
+  #panel .picks,
+  #panel .size20 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #panel .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #panel .tiles button {
+    min-height: 58px;
+  }
+  #panel .bag nav button {
+    font-size: 12px;
+  }
+  #hud #hint {
+    max-width: 78%;
+  }
+  #panel .bag .who {
+    flex-wrap: wrap;
+  }
+  #panel .bag .vitals {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (min-width: 490px) {
+  #panel .bag,
+  #panel .studio {
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr);
+    gap: 9px;
+  }
+  #panel .bag aside,
+  #panel .studio aside {
+    display: block;
+    padding: 2px;
+  }
+  #panel .bag nav {
+    margin-right: 40px;
+  }
+  #panel .bag section {
+    max-height: 80dvh;
+  }
+  #panel .studio #options {
+    max-height: calc(92dvh - 80px);
+  }
+  #panel .studio .stage,
+  #panel .bag .stage {
+    height: clamp(86px, 31vh, 147px);
+    min-height: 0;
+  }
+  #panel .studio .stage .model,
+  #panel .bag .stage .model {
+    width: 54px;
+    height: 67px;
+  }
+  #panel .bag .who {
+    font-size: 11px;
+  }
+  #panel .studio .identity small {
+    font-size: 10px;
+  }
+  #panel .studio #heroName {
+    height: 36px;
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  #panel .caption {
+    font-size: 10px;
+  }
+  #panel .bag .vitals {
+    margin: 0;
+  }
+  #panel .studio .picks {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.miniature {
+  display: inline-block;
+  background: url(interiors.png) no-repeat;
+  background-size: 800% 600%;
+  width: 48px;
+  height: 58px;
+  image-rendering: pixelated;
+}
+#panel .floorPlan .miniature {
+  width: 100%;
+  height: 100%;
+}
+#panel .design button {
+  overflow-wrap: anywhere;
+}
+#panel .bag .who span[translate="no"] {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+#panel .tiles button span {
+  overflow-wrap: anywhere;
+}
+#hud.editing #belt {
+  outline: 2px dashed #ffdc86;
+  touch-action: none;
+}
+#panel .floorPlan button:disabled {
+  background: repeating-linear-gradient(
+    45deg,
+    #1c3247,
+    #1c3247 4px,
+    #233e57 4px,
+    #233e57 6px
+  );
+}
+#panel .floorPlan button:active {
+  background: #d5a253;
+}
+#panel .floorPlan button {
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}

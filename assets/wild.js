@@ -59,13 +59,18 @@ function companion(x, y) {
     spritePet(a.kind, x, y, walking, face === -1, true);
     return 21;
   }
-  spritePet(
-    a.kind,
-    x - face * 24,
-    y + 12 + (a.kind === 8 ? -13 : 0),
-    walking,
-    face === -1,
-  );
+  if (follower) {
+    let f = follower;
+    spritePet(
+      a.kind,
+      X(f.x),
+      Y(f.y) -
+        elevation(f.x, f.y) -
+        (a.kind === 8 ? 12 + Math.sin(t * 4) * 3 : 0),
+      f.moving,
+      f.left,
+    );
+  }
   return 0;
 }
 function rideSpeed() {
@@ -143,6 +148,7 @@ function buyPet(i) {
   petPage();
 }
 function selectPet(i, ride) {
+  follower = null;
   let a = p.pets[i];
   p.pet = !!a;
   p.buddy = a ? i : -1;
@@ -175,7 +181,7 @@ function petPage(i = p.buddy) {
         ? '<div class="petCard">' +
           petIcon(a.kind) +
           "<b>" +
-          esc(a.name) +
+          named(a.name === species[a.kind] ? tr(a.name) : a.name) +
           "</b>　♥ " +
           a.bond +
           " / 10<br><small>" +
@@ -201,7 +207,7 @@ function petPage(i = p.buddy) {
         .map((v, j) =>
           card(
             petIcon(v.kind),
-            esc(v.name),
+            named(v.name === species[v.kind] ? tr(v.name) : v.name),
             "petPage(" + j + ")",
             i === j,
             p.buddy === j ? (p.riding ? "กำลังขี่" : "ติดตาม") : "♥ " + v.bond,
@@ -246,7 +252,7 @@ function fireDart(angle) {
     p.dartMode = false;
     return;
   }
-  let e = nearUnits()
+  let e = combatUnits()
     .filter((a) => a.beast && alive(a) && !(a.nap > t) && dist(p, a) < 8)
     .sort((a, b) => dist(a, p) - dist(b, p))[0];
   if (angle == null && !e) return note("ยังไม่มีสัตว์ในระยะ");
@@ -272,18 +278,25 @@ function fireDart(angle) {
   save();
 }
 function dartCollision(s) {
-  let a = nearUnits().find(
+  let a = combatUnits().find(
     (e) => e.beast && alive(e) && Math.abs(e.x - s.x) < 1 && dist(e, s) < 0.8,
   );
   if (!a) return;
   s.life = 0;
   held = false;
+  if (sharedArea())
+    sendPacket(party, {
+      type: "sleep",
+      hero: publicHero(),
+      pos: [a.x, a.y],
+      kind: a.kind,
+    });
   a.nap = t + 14 + 10 * learn(39);
   burst(a, "#87fff7");
   note(species[a.kind] + " หลับแล้ว • เข้าใกล้แล้วแตะรับเลี้ยง");
 }
 function sleeper() {
-  return nearUnits().find(
+  return combatUnits().find(
     (e) => e.beast && e.nap > t && alive(e) && dist(p, e) < 1.9,
   );
 }
@@ -295,6 +308,13 @@ function adoptSleeping() {
     return note("มีเพื่อนพันธุ์นี้แล้ว ปล่อยกลับป่า");
   }
   a.nap = 0;
+  if (sharedArea())
+    sendPacket(party, {
+      type: "adopt",
+      hero: publicHero(),
+      pos: [a.x, a.y],
+      kind: a.kind,
+    });
   a.dead = clock() + 36;
   p.dartMode = false;
   held = false;
@@ -304,7 +324,6 @@ function adoptSleeping() {
   petPage();
 }
 function fieldHint(h) {
-  if (guestMode()) return "ผู้มาเยือน • ช่วยโจมตีและเก็บของให้เจ้าบ้าน";
   let friend = sleeper();
   if (friend) return "แตะรับเลี้ยง " + species[friend.kind];
   if (p.dartMode) return "ปืนกล่อมฝัน × " + p.darts + " • เปลี่ยนอาวุธเพื่อเก็บ";
@@ -315,11 +334,11 @@ function livingTick(dt) {
   if (!room && insideWard(p) && learn(34))
     p.hp = Math.min(p.hp + dt * 3, maxhp());
 }
-const wardRadius = 10.4;
+
 function insideWard(o) {
   let x = (o.x % 160) - 80.5,
     y = (o.y % 160) - 80.5;
-  return x * x + y * y <= wardRadius * wardRadius;
+  return x * x + y * y <= radiusFor(zone(o.x, o.y)) ** 2;
 }
 function burn(o) {
   embers.push({ x: o.x, y: o.y, life: 0.58 });
@@ -337,7 +356,7 @@ function wardArt() {
   let a = center(z()),
     x = X(a.x),
     y = Y(a.y),
-    r = wardRadius * T;
+    r = radiusFor(z()) * T;
   if (Math.abs(x - W / 2) > W / 2 + r || Math.abs(y - H / 2) > H / 2 + r)
     return;
   c.save();

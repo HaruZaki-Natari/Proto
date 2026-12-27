@@ -195,8 +195,8 @@ function cinema() {
   if (f.caption !== f.index) {
     f.caption = f.index;
     sub.className = shot === "end" ? "epilogue" : "";
-    $("speaker").textContent = who === "*" ? p.name : who;
-    $("dialogue").textContent = line;
+    $("speaker").textContent = who === "*" ? p.name : tr(who);
+    $("dialogue").textContent = tr(line);
   }
   sub.style.opacity = clamp(Math.min(age, duration - age) * 4, 0, 1);
   drawOpening(shot, u, !!who);
@@ -245,7 +245,12 @@ function drawOpening(s, u, talking) {
   function label(x, y, str, size, c) {
     g.fillStyle = c;
     g.font = "bold " + size + "px sans-serif";
-    g.fillText(str, x, y);
+    g.fillText(
+      tr(str),
+      x,
+      y,
+      Math.min(L * 1.9, Math.max(60, String(str).length * size)),
+    );
   }
   function grad(y, end, a, b) {
     let m = g.createLinearGradient(0, y, 0, end);
@@ -625,56 +630,179 @@ function drawOpening(s, u, talking) {
   function hand(x, y, d, watch) {
     layer(x, y, 1, () => {
       g.scale(d, 1);
-      let handTone = s === "cake" || s === "hand" ? skinTone : "#ffdbc4";
+      const girl = !watch && ["watch", "window", "cafe"].includes(s),
+        tone = girl ? "#ffe1cc" : watch ? "#eeb093" : skinTone,
+        shade = girl ? "#d7887f" : "#aa634e";
+      g.scale(girl ? 0.9 : 1, girl ? 0.82 : 1);
       path(
-        "#db957c",
-        -180,
-        -12,
-        -54,
+        shade,
+        -155,
+        -11,
+        -49,
         -13,
+        -22,
         -21,
-        -23,
-        34,
-        -7,
-        35,
-        9,
-        5,
-        20,
-        -40,
-        12,
-        -180,
-        23,
+        11,
+        -15,
+        17,
+        8,
+        -11,
+        18,
+        -56,
+        10,
+        -155,
+        18,
       );
       path(
-        handTone,
-        -180,
+        tone,
+        -155,
         -12,
-        -57,
-        -13,
-        -21,
+        -48,
+        -14,
         -23,
-        34,
-        -7,
-        24,
+        -21,
+        12,
+        -15,
+        15,
         6,
-        -60,
+        -11,
+        15,
+        -57,
         8,
-        -180,
+        -155,
         16,
       );
-      for (let i = 0; i < 4; i++)
+      for (let j = 3; j >= 0; j--) {
+        let len = [33, 38, 34, 25][j];
         layer(
-          3 - i * 4,
-          i * 7 - 14,
+          4 - j * 2,
+          j * 7 - 15,
           1,
           () => {
-            disc(15, 0, 26, 4.7, "#bf7964");
-            disc(15, -1, 26, 4.2, handTone);
+            path(
+              shade,
+              -6,
+              -3,
+              12,
+              -3,
+              len - 7,
+              -1,
+              len + 1,
+              3,
+              len + 2,
+              6,
+              len - 1,
+              8,
+              len - 10,
+              6,
+              9,
+              5,
+              -7,
+              5,
+            );
+            path(
+              tone,
+              -7,
+              -4,
+              12,
+              -4,
+              len - 6,
+              -1,
+              len + 1,
+              3,
+              len,
+              6,
+              len - 3,
+              6,
+              len - 10,
+              4,
+              9,
+              3,
+              -7,
+              4,
+            );
+            path(
+              girl ? "#ec9fa6" : "#f5c6ae",
+              len - 6,
+              1,
+              len - 2,
+              2,
+              len,
+              4,
+              len - 2,
+              5,
+              len - 7,
+              4,
+            );
+            rect(13, -2, 1, 3, "#a6604e66");
           },
-          0.3,
+          0.08 + j * 0.055 + 0.03 * Math.sin(t * 2 + j),
         );
-      rect(-200, -19, 132, 47, white);
-      rect(-200, -22, 120, 54, night);
+      }
+      path(
+        shade,
+        -37,
+        -10,
+        -20,
+        -22,
+        -6,
+        -27,
+        11,
+        -23,
+        13,
+        -20,
+        8,
+        -16,
+        -6,
+        -17,
+        -19,
+        -9,
+      );
+      path(
+        tone,
+        -38,
+        -9,
+        -21,
+        -23,
+        -5,
+        -28,
+        11,
+        -24,
+        11,
+        -21,
+        7,
+        -18,
+        -7,
+        -19,
+        -22,
+        -9,
+      );
+      path(
+        girl ? "#ec9fa6" : "#f9cab8",
+        2,
+        -25,
+        10,
+        -23,
+        10,
+        -21,
+        7,
+        -19,
+        1,
+        -21,
+      );
+      const close = s === "watch" || s === "hand" || s === "cake",
+        edge = close ? L * 1.5 + 174 : 145,
+        cloth = girl ? "#f0b4a1" : watch ? "#392b3d" : "#2c3852";
+      rect(-156, -19, 88, 43, girl ? "#ffd2c7" : white);
+      path(cloth, -edge, -41, -105, -24, -80, -22, -80, 27, -edge, 40);
+      path("#2d163330", -edge, 21, -120, 13, -80, 21, -80, 28, -edge, 40);
+      path("#fffaed29", -edge, -41, -110, -24, -104, -18, -edge, -28);
+      if (girl) {
+        rect(-90, -22, 6, 50, "#e38d87");
+        for (let j = -18; j <= 22; j += 8) disc(-69, j, 4, 4, "#fff2de");
+        rect(-57, -14, 3, 27, gold);
+        disc(-55, -4, 4, 4, "#ff7b8b");
+      }
       if (watch) {
         rect(-62, -18, 18, 36, "#90512c");
         disc(-53, 0, 16, 16, gold);
@@ -747,7 +875,17 @@ function drawOpening(s, u, talking) {
     cafe();
     if (s === "watch" || s === "hand") {
       rect(-L, -90, L * 2, B * 2, grad(-90, 95, "#c16a43", "#512638"));
-      if (s === "watch") hand(12, -8, -1, true);
+      for (let j = 0; j < 10; j++) {
+        let v = j * 21 - 75;
+        rect(-L, v, L * 2, 1, "#ffedbf14");
+        rect(-L, v + 2, L * 2, 2, "#33132925");
+      }
+      light(5, -45, 142, "#ffb05b36");
+      disc(0, 16, 117, 14, "#37152948");
+      if (s === "watch") {
+        g.scale(1 + 0.055 * q, 1 + 0.055 * q);
+        hand(12 + Math.sin(t * 2) * 2, -8, -1, true);
+      }
       hand(-12 + Math.sin(t * 41) * (s === "hand" ? 1.6 : 0), 6, 1, false);
     } else if (s === "window" || s === "cafe") {
       face("misa", -54, -17, 0.96);
@@ -758,9 +896,35 @@ function drawOpening(s, u, talking) {
         rect(d * 60 - 10, 40, 20, 14, white);
         disc(d * 60, 40, 10, 3, "#5b3527");
       }
-      layer(0, 51, 0.32, () => {
-        hand(12, -8, -1, true);
-        hand(-12, 6, 1, false);
+      for (let d of [-1, 1])
+        for (let j = 0; j < 4; j++) {
+          let drift = (u * 0.66 + j * 0.25) % 1;
+          disc(
+            d * 60 + Math.sin(drift * 6) * 3,
+            38 - drift * 26,
+            1 + drift * 2,
+            4,
+            "#fff4ec4d",
+          );
+        }
+      const recoil = s === "cafe" ? clamp(u * 2.25, 0, 1) : 0;
+      for (let d of [-1, 1])
+        path(
+          d === -1 ? "#f0b4a1" : "#392b3d",
+          d * 24,
+          23,
+          d * 35,
+          29,
+          d * 53,
+          48,
+          d * 50,
+          56,
+          d * 36,
+          57,
+        );
+      layer(0, 51 + Math.sin(t * 2) * 0.65, 0.32, () => {
+        hand(12 + 54 * recoil, -8, -1, true);
+        hand(-12 - 52 * recoil, 6, 1, false);
       });
       if (s === "window") {
         fill("#4a86bb36");

@@ -17,7 +17,7 @@ talents.push(
   "ได้อาหารทุกเช้า",
 );
 function skillBook(b = 0) {
-  let icons = [17, 30, 16, 29, 31, 25, 37, 28, 4];
+  let icons = [17, 30, 16, 29, 31, 25, 37, 28, 4, 13, 30, 16, 29, 21, 17];
   page(
     "กลุ่มดาว · " + p.stars + " แต้ม",
     '<small>ทุกเลเวลรับ 2 แต้ม • เลือกสายแล้วแตะดาวที่ต่อจากดวงก่อน</small><div class="tiles">' +
@@ -83,33 +83,8 @@ const roadTales = [
   ["นางเงือกกลางป่า", "เธอกำลังตามหาทะเลในเปลือกหอย", "ชี้ทางให้", 9],
   ["บทกวีบนก้อนเมฆ", "วรรคสุดท้ายยังเหลือที่ว่าง", "เขียนคำว่า พรุ่งนี้", -3],
 ];
-function nextMeeting() {
-  let r = Math.random();
-  if (r < 0.13) {
-    secretBazaar();
-    return true;
-  }
-  if (r > 0.64) return false;
-  let deck = roadTales
-    .map((_, i) => i)
-    .filter((i) => !p.tales.slice(-10).includes(i));
-  let j = deck[Math.floor(Math.random() * deck.length)],
-    a = roadTales[j];
-  p.tales.push(j);
-  p.tales = p.tales.slice(-20);
-  p.events++;
-  page(
-    a[0],
-    actor(npcLook(j), "speakerArt") +
-      "<p>" +
-      a[1] +
-      "</p>" +
-      btn(a[2], "finishTale(" + j + ")", true, 36) +
-      btn("เดินต่อ", "resume()", false, 30),
-  );
-  return true;
-}
 function finishTale(i) {
+  sceneDone();
   let n = roadTales[i][3],
     msg;
   if (n === -1) {
@@ -154,6 +129,7 @@ function secretBazaar() {
 }
 function secretBuy(i) {
   if (!pay([155, 60, 30][i])) return;
+  sceneDone();
   if (!i) addPet(7);
   else if (i === 1) p.stars++;
   else p.inv[6] += 3;

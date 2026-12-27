@@ -1,4 +1,4 @@
-// Co-op is opt-in. The host simulates the world and accepts only nearby actions.
+// Co-op is opt-in. Nearby players share the host simulation. Distant visits simulate locally.
 let party = {},
   nearCache = null;
 // Reuse the local set until the player changes map sector or an encounter adds or removes units.
@@ -42,15 +42,15 @@ function partyPage() {
           (a.request
             ? actor(a.request) +
               " " +
-              esc(a.request.name) +
+              named(a.request.name) +
               " ขอเข้าโลก<br>" +
               btn("ยอมรับ", "approveVisitor()", true, 28) +
               btn("ปฏิเสธ", "rejectVisitor()")
             : "") +
           (a.accepted
             ? "<p>อยู่กับ " +
-              esc(a.friend?.name || "เพื่อน") +
-              " • เดินคู่กันได้ในระยะ 9 ช่อง</p>" +
+              named(a.friend?.name || tr("เพื่อน")) +
+              " • เดินแยกกันได้ทั่วโลก</p>" +
               btn("กลับไปเล่น", "resume()", true, 30) +
               btn("ส่งหัวใจ", "sendHeart()", false, 28)
             : "") +
@@ -60,7 +60,7 @@ function partyPage() {
             false,
             32,
           )
-      : "<p>เดินสำรวจ ชมวิว เก็บของ และช่วยกันสู้ในโลกเจ้าบ้าน ของและรางวัลเข้าเซฟเจ้าบ้าน แขกใช้ตัวละครชั่วคราว</p><small>เปิดเฉพาะเมื่อเล่นออนไลน์ • ใช้ PeerJS เชื่อมต่อโดยตรงหรือผ่านตัวกลาง ผู้ร่วมเล่นอาจเห็น IP ของคุณ</small><br>" +
+      : "<p>เดินสำรวจ ชมวิว เก็บของ และช่วยกันสู้ในโลกเจ้าบ้าน เก็บความก้าวหน้าแยกเซฟ บ้านและที่ดินเป็นของแต่ละคน</p><small>เปิดเฉพาะเมื่อเล่นออนไลน์ • ใช้ PeerJS เชื่อมต่อโดยตรงหรือผ่านตัวกลาง ผู้ร่วมเล่นอาจเห็น IP ของคุณ</small><br>" +
           btn("เปิดห้องเชิญเพื่อน", "connectParty(true)", true, 36) +
           '<hr><input class="paper" id="joinCode" maxlength="12" autocapitalize="characters" placeholder="รหัสห้อง 10 ตัว">' +
           btn("เข้าโลกเพื่อน", "connectParty(false)", false, 37),
@@ -68,11 +68,14 @@ function partyPage() {
 }
 function disconnectParty() {
   const a = party;
+  if (a.original) save();
   party = {};
   a.conn?.close();
   a.peer?.destroy();
   if (a.original) {
-    p = a.original;
+    p = load(a.original.slot) || a.original;
+    scenery = encounter = null;
+    populate();
     room = null;
     resetJourney();
     shots = [];
@@ -135,7 +138,7 @@ function connectParty(host) {
     last: 0,
   });
   partyPage();
-  let target = "af006-" + code;
+  let target = "af007-" + code;
   try {
     let peer = (a.peer = new window.Peer(
       host
@@ -212,7 +215,40 @@ function publicHero() {
     walk: walking,
     face,
     ride: p.riding ? p.pets[p.buddy]?.kind : -1,
-    arc: arc > 0,
+    arc: Math.max(0, arc),
+    heading,
+    weapon: p.weapon,
+    cast: p.cast,
+    wave: Math.max(0, wave),
+    dash: t < dashUntil,
+    rank: learn(49) + learn(54) + learn(64),
+    north: facingNorth,
+    race: p.race,
+    shape: p.shape,
+    height: p.height,
+    hat: p.hat,
+    scarf: p.scarf,
+    back: p.back,
+    seat: !!(vista || room?.sitting),
+    inside: room ? [room.key, room.level, room.x, room.y] : null,
+    pet:
+      follower && !p.riding
+        ? [
+            p.pets[p.buddy]?.kind,
+            follower.x,
+            follower.y,
+            +!!follower.left,
+            +!!follower.moving,
+          ]
+        : null,
+    bolts: shots
+      .filter((s) => !s.hostile)
+      .slice(-18)
+      .map((s) => [s.x, s.y, s.dx, s.dy, +!!s.dart, +!!s.blast]),
+    scene:
+      scenery && !scenery.done
+        ? [scenery.x, scenery.y, scenery.kind, t - scenery.birth]
+        : null,
   };
 }
 function safeHero(v) {
@@ -237,14 +273,35 @@ function safeHero(v) {
     outfit: idx(v.outfit, 5),
     face: v.face === -1 ? -1 : 1,
     walk: !!v.walk,
-    arc: !!v.arc,
+    arc: bounded(v.arc, 0.23),
+    wave: bounded(v.wave, 0.46),
+    heading: Number.isFinite(v.heading) ? v.heading : 0,
+    weapon: idx(v.weapon, 4),
+    cast: idx(v.cast, 3),
+    dash: !!v.dash,
+    north: !!v.north,
+    seat: !!v.seat,
+    rank: idx(v.rank, 3),
+    race: idx(v.race, 19),
+    height: idx(v.height, 4),
+    shape: idx(v.shape, 4),
+    hat: idx(v.hat, 12),
+    scarf: idx(v.scarf, 12),
+    back: idx(v.back, 12),
+    inside: tuple(v.inside, 4) ? v.inside : null,
+    pet: tuple(v.pet, 5) && idx(v.pet[0], 11) === v.pet[0] ? v.pet : null,
+    bolts: Array.isArray(v.bolts)
+      ? v.bolts.slice(0, 18).filter((b) => tuple(b, 6))
+      : [],
+    scene:
+      tuple(v.scene, 4) && v.scene[2] === idx(v.scene[2], 36) ? v.scene : null,
     ride: mounts.includes(v.ride) ? v.ride : -1,
   };
 }
 function approveVisitor() {
   let a = party;
   if (!a.request || a.role !== "host") return;
-  a.friend = { ...a.request, x: p.x + 0.45, y: p.y };
+  a.friend = { ...a.request, x: p.x, y: p.y };
   a.accepted = true;
   a.request = null;
   a.status = "เจ้าบ้าน";
@@ -285,11 +342,9 @@ function receiveParty(a, m) {
       p.x = h.x;
       p.y = h.y;
       p.dartMode = false;
-      p.boss = [];
-      p.build = {};
-      p.crops = {};
-      p.loot = {};
-      p.plots = [];
+      a.worldLoot = {};
+      a.worldBuild = {};
+      scenery = null;
       shots = [];
       resetJourney();
       discover();
@@ -305,16 +360,48 @@ function receiveParty(a, m) {
     return;
   }
   if (a.role === "host") {
-    if (["move", "hit", "collect"].includes(m.type) && h && dist(h, p) < 10)
+    if (["move", "hit", "collect", "sleep", "adopt"].includes(m.type) && h)
       a.friend = h;
-    if (paused || room || dist(p, a.friend) > 10) return;
-    if (m.type === "hit" && t - (a.swing ?? -1) > 0.35) {
+    if (a.friend.inside || room || dist(p, a.friend) > 17) return;
+    if (h && ["sleep", "adopt"].includes(m.type) && tuple(m.pos, 2)) {
+      let target = { x: m.pos[0], y: m.pos[1] };
+      if (dist(h, target) > (m.type === "adopt" ? 2 : 11)) return;
+      let e = units.find(
+        (e) =>
+          e.beast && e.kind === m.kind && alive(e) && dist(target, e) < 1.2,
+      );
+      if (!e) return;
+      if (m.type === "sleep") {
+        e.nap = t + 14;
+        burst(e, "#9afcef");
+      } else if (e.nap > t) {
+        e.nap = 0;
+        e.dead = clock() + 36;
+      }
+      return;
+    }
+    if (
+      m.type === "hit" &&
+      h &&
+      tuple(m.pos, 2) &&
+      Number.isFinite(m.r) &&
+      Number.isFinite(m.damage) &&
+      t - (a.swing ?? -1) > 0.035
+    ) {
+      let point = { x: m.pos[0], y: m.pos[1] };
+      if (dist(h, point) > 16 || m.r <= 0 || m.r > 6) return;
       a.swing = t;
-      strike(2, 10 + p.level, a.friend);
-      burst(a.friend, "#8efbff");
+      strike(
+        m.r,
+        clamp(m.damage, 1, 5000),
+        point,
+        Number.isFinite(m.angle) ? m.angle : null,
+      );
+      burst(point, "#8efbff");
     }
     if (
       m.type === "collect" &&
+      h &&
       Number.isInteger(m.id) &&
       t - (a.pick ?? -1) > 0.28
     ) {
@@ -332,17 +419,16 @@ function receiveParty(a, m) {
   } else if (
     m.type === "world" &&
     h &&
-    [m.day, m.time, m.weather].every(Number.isFinite) &&
+    Number.isSafeInteger(m.day) &&
+    m.day > 0 &&
+    m.time >= 0 &&
+    m.time < 24 &&
+    Number.isFinite(m.time) &&
+    [0, 1, 2].includes(m.weather) &&
     Array.isArray(m.mobs) &&
     Array.isArray(m.terrain)
   ) {
     a.friend = h;
-    if (dist(p, h) > 10) {
-      p.x = h.x;
-      p.y = h.y;
-      lastScan = "";
-      discover();
-    }
     p.day = m.day;
     p.time = m.time;
     p.weather = m.weather;
@@ -379,16 +465,14 @@ function receiveParty(a, m) {
         nap: nap ? t + 0.3 : 0,
         dead: 0,
       }));
-    p.build = {};
-    p.loot = {};
-    p.crops = {};
+    a.worldBuild = {};
+    a.worldLoot = {};
     for (let row of m.terrain.slice(0, 2500)) {
       if (!Array.isArray(row) || !row.every(Number.isFinite)) continue;
       let [id, b, l, k] = row;
       if (!Number.isInteger(id) || id < 0 || id >= N * N) continue;
-      if (b >= 1 && b <= 8) p.build[id] = b;
-      if (l) p.loot[id] = l;
-      if (k) p.crops[id] = k;
+      if (Number.isInteger(b) && b >= 1 && b <= 8) a.worldBuild[id] = b;
+      if (l) a.worldLoot[id] = l;
     }
   }
 }
@@ -452,51 +536,96 @@ function netTick() {
     terrain,
   });
 }
-function helpStrike() {
-  if (cd > 0) return;
-  cd = 0.4;
-  arc = 0.23;
-  sendPacket(party, { type: "hit", hero: publicHero() });
-  beep(270);
+function tuple(v, n) {
+  return Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 }
-function visitAction() {
-  let a = nearest();
-  if (a?.type === "resource") {
-    sendPacket(party, { type: "collect", id: a.id, hero: publicHero() });
-    return;
-  }
-  if (["vista", "bench"].includes(a?.type)) return restView(a);
-  sendHeart();
+function bounded(v, max) {
+  return Number.isFinite(v) ? clamp(v, 0, max) : 0;
+}
+function guestSave() {
+  const a = party.original;
+  return {
+    ...p,
+    x: a.x,
+    y: a.y,
+    time: a.time,
+    day: a.day,
+    weather: a.weather,
+    auto: 0,
+  };
+}
+function sharedArea() {
+  return (
+    guestMode() &&
+    party.mobs &&
+    !room &&
+    !party.friend.inside &&
+    dist(p, party.friend) < 12
+  );
+}
+function combatUnits() {
+  return sharedArea()
+    ? party.mobs.concat(nearUnits().filter((e) => e.bandit))
+    : nearUnits();
+}
+function sendHit(r, damage, o, angle) {
+  sendPacket(party, {
+    type: "hit",
+    hero: publicHero(),
+    r,
+    damage,
+    pos: [o.x, o.y],
+    angle,
+  });
 }
 function worldUnits() {
-  return guestMode() ? party.mobs || [] : nearUnits();
+  return combatUnits();
 }
 function drawPartner() {
   let a = party.friend;
-  if (a) friendArt(a, X(a.x), Y(a.y) - elevation(a.x, a.y));
+  if (!a) return;
+  if (room) {
+    if (a.inside && room.key === a.inside[0] && room.level === a.inside[1])
+      friendArt(a, X(a.inside[2]), Y(a.inside[3]));
+    return;
+  }
+  if (a.inside || dist(a, p) > Math.max(W, H) / T + 16) return;
+  if (a.pet) {
+    let [k, x, y, l, m] = a.pet;
+    spritePet(k, X(x), Y(y) - elevation(x, y), !!m, !!l);
+  }
+  for (let [x, y, dx, dy, dart, blast] of a.bolts)
+    bolt({ x, y, dx, dy, dart, blast });
+  if (
+    a.scene &&
+    a.scene[0] >= 0 &&
+    a.scene[0] < N &&
+    a.scene[1] >= 0 &&
+    a.scene[1] < N &&
+    (!scenery || scenery.kind !== a.scene[2])
+  ) {
+    let [x, y, kind, age] = a.scene;
+    drawScene({ kind, birth: t - age, i: zone(x, y) }, X(x), Y(y));
+  }
+  friendArt(a, X(a.x), Y(a.y) - elevation(a.x, a.y));
 }
 function friendArt(a, x, y) {
-  c.save();
-  c.translate(x, y);
-  c.scale(a.face, 1);
-  if (a.ride >= 0) {
-    spritePet(a.ride, 0, 0, a.walk, false, true);
-    c.translate(0, -21);
+  if (a.ride >= 0 && !room) {
+    spritePet(a.ride, x, y, a.walk, a.face < 0, true);
+    y -= 21;
   }
-  if ($("actors").naturalWidth)
-    c.drawImage(
-      $("actors"),
-      headCol(a) * 32,
-      (a.outfit * 6 + (a.walk ? Math.floor(t * 9) % 3 : 0)) * 40,
-      32,
-      40,
-      -16,
-      -37,
-      32,
-      40,
-    );
-  if (a.arc) ring(0, -13, 23, "#88f5ff");
-  c.restore();
+  figure(a, x, y, a.walk, a.face, a.north, a.seat, a.arc, a.dash);
+  if (a.dash)
+    for (let j = 1; j <= 3; j++) {
+      c.save();
+      c.globalAlpha = 0.35 / j;
+      figure(a, x - j * 11 * a.face, y, true, a.face, a.north, false, 0, true);
+      c.restore();
+    }
+  if (!room) {
+    if (a.weapon !== 4) worldIcon(13 + a.weapon, x + a.face * 13, y - 13, 20);
+    skillArt(x, y, a);
+  }
   c.save();
   c.font = "bold 10px sans-serif";
   c.textAlign = "center";

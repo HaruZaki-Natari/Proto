@@ -64,7 +64,6 @@ function discover() {
 }
 function guideTo(i) {
   p.pin = center(i);
-  room = null;
   resume();
   note("ตามลูกศรไปยังใจกลาง" + zones[i] + " เพื่อเปิดวาร์ป");
 }
@@ -79,7 +78,8 @@ function respawn() {
   resume();
 }
 function takeFlight(o, name) {
-  if (!o || guestMode()) return note("ไปพร้อมกับเจ้าบ้าน");
+  if (!o) return;
+  if (room?.order && !room.order.paid) return exitBuilding();
   room = null;
   resetInput();
   paused = true;
@@ -91,6 +91,8 @@ function takeFlight(o, name) {
   $("journeyLabel").hidden = false;
   $("returnView").hidden = false;
   $("returnView").textContent = "ข้าม ▸";
+  translatePanel($("journeyLabel"));
+  translatePanel($("returnView"));
   beep(680, 0.24);
 }
 function endFlight() {
@@ -102,6 +104,8 @@ function endFlight() {
   shots = [];
   blink = 2;
   encounter = null;
+  nearCache = null;
+  scenery = null;
   for (let i = units.length - 1; i >= 0; i--)
     if (units[i].bandit) units.splice(i, 1);
   $("journeyLabel").hidden = $("returnView").hidden = true;
@@ -112,7 +116,6 @@ function endFlight() {
   note("ถึง" + name);
 }
 function mapPage() {
-  if (guestMode()) return partyPage();
   chart = { x: p.x, y: p.y, span: 26, filter: 0, mark: null };
   page(
     "สมุดแผนที่ · " + p.gates.length + "/36 หมู่บ้าน",
@@ -206,6 +209,7 @@ function showLayer(i) {
   $("layers").innerHTML = ["สถานที่", "ของป่า", "สัตว์"]
     .map((s, j) => btn(s, "showLayer(" + j + ")", i === j, -1))
     .join("");
+  translatePanel($("layers"));
   radar(true);
   surveyInfo();
 }
@@ -221,6 +225,7 @@ function selectPoint(x, y) {
     }
   }
   chart.mark = o;
+  translatePanel($("layers"));
   radar(true);
   surveyInfo();
 }
@@ -228,7 +233,6 @@ function pinSurvey() {
   let { x, y } = chart.mark || chart;
   if (!discovered(x, y)) return note("ยังไม่สำรวจ");
   p.pin = { x, y };
-  room = null;
   resume();
 }
 function surveyInfo() {
@@ -236,6 +240,7 @@ function surveyInfo() {
     i = zone(o.x, o.y),
     name =
       {
+        venue: o.type === "venue" ? placeTitle(o) : "",
         npc: names[i],
         shop: "ตลาดและร้านสัตว์",
         farm: "แปลงข้าว",
@@ -281,8 +286,10 @@ function surveyInfo() {
       .map((k) => "<span>" + petIcon(k) + species[k] + "</span>")
       .join("") +
     "</div>";
+  translatePanel($("surveyInfo"));
 }
 const placeColor = {
+  venue: "#ffb55c",
   house: "#fa8c65",
   npc: "#fff2ac",
   shop: "#ff87e5",
@@ -322,7 +329,7 @@ function radar(full = false) {
     ) {
       if (!discovered(x, y)) continue;
       let id = y * N + x,
-        k = tiles[id];
+        k = tiles[id] || sample(x, y);
       m.fillStyle =
         k === "water"
           ? "#256592"
@@ -388,6 +395,7 @@ function radar(full = false) {
           full ? (span < 32 ? 10 : span < 70 ? 6 : 3) : 1,
           span < 32
             ? {
+                venue: siteIcons[o.sub],
                 farm: 4,
                 house: 32,
                 shop: 35,
@@ -448,7 +456,7 @@ function radar(full = false) {
       for (let i of p.gates) {
         let a = center(i);
         m.beginPath();
-        m.arc((a.x - x0) * u, (a.y - y0) * u, wardRadius * u, 0, Math.PI * 2);
+        m.arc((a.x - x0) * u, (a.y - y0) * u, radiusFor(i) * u, 0, Math.PI * 2);
         m.stroke();
       }
     m.fillStyle = "#101933db";

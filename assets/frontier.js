@@ -45,6 +45,8 @@ const talents = [
   "รับ XP เพิ่ม 25%",
 ];
 function unlock(i) {
+  if (i >= 45 && !p.lessons.includes(Math.floor(i / 5)))
+    return note("เรียนที่สำนักฝึกก่อน");
   if (learn(i)) return;
   if (i % 5 && !learn(i - 1)) return note("เรียนทักษะก่อนหน้าก่อน");
   if (!p.stars) return note("เลเวลอัปเพื่อรับแต้ม");
@@ -78,6 +80,14 @@ function prepare(s) {
   s.mode ??= 0;
   s.style ??= 0;
   s.hot ??= [4, s.weapon === 4 ? 0 : s.weapon, 7, 8];
+  s.hot = s.hot.slice(0, 10);
+  while (s.hot.length < 10) s.hot.push(null);
+  for (const k of ["race", "height", "shape", "hat", "scarf", "back", "fine"])
+    s[k] ??= 0;
+  s.closet ??= [];
+  s.homes ??= {};
+  s.lessons ??= [];
+  s.favors ??= {};
   if (!s.unlocked.includes(4)) s.unlocked.push(4);
   while (s.inv.length < items.length) s.inv.push(0);
   if (s.chest) while (s.chest.length < items.length) s.chest.push(0);
@@ -99,98 +109,6 @@ function newRegion(s) {
     }
   s.version = 3;
   return s;
-}
-function quick(i) {
-  if (editing || paused || guestMode()) return;
-  let v = p.hot[i];
-  if (v == null) return setupPad();
-  if (v <= 4) {
-    if (!p.unlocked.includes(v)) return armory();
-    p.dartMode = false;
-    p.weapon = v;
-    beep(380);
-  } else if (take([[v, 1]])) {
-    p.hp = Math.min(maxhp(), p.hp + (v === 7 ? 55 : 90));
-    if (v === 8) p.mp = maxmp();
-    burst(p, "#aaff94");
-  }
-  save();
-  hotbar();
-}
-function hotbar() {
-  let code = [
-    ...p.hot,
-    p.weapon,
-    p.inv[7],
-    p.inv[8],
-    p.style,
-    p.cast,
-    p.magicLocked,
-    p.dartMode,
-    p.darts,
-    !!guestMode(),
-  ].join(".");
-  if (hotState === code) return;
-  hotState = code;
-  $("belt").innerHTML = p.hot
-    .map((v, i) =>
-      btn(
-        v == null ? "＋" : v <= 4 ? weapons[v] : items[v] + " " + p.inv[v],
-        "quick(" + i + ")",
-        v === p.weapon,
-        v == null ? -1 : v <= 4 ? 13 + v : v,
-      ),
-    )
-    .join("");
-  $("hud").dataset && ($("hud").dataset.style = p.style);
-  const icon = $("hit").querySelector?.(".glyph");
-  if (icon) icon.outerHTML = glyph(p.dartMode ? 16 : 13 + p.weapon);
-  $("attackName").textContent = p.dartMode
-    ? "ฝัน · " + p.darts
-    : weapons[p.weapon];
-  $("magicBtn").style.filter =
-    p.magicLocked && !guestMode() ? "grayscale(1)" : "";
-  $("spellName").textContent = guestMode()
-    ? "ช่วยสู้"
-    : p.magicLocked
-      ? "ล็อก"
-      : ["เวท", "น้ำแข็ง", "ฟื้น", "ดาวตก"][p.cast];
-}
-function setupPad() {
-  page(
-    "การควบคุม",
-    "<small>จอยขวา • แตะโจมตี ลากเล็ง ค้างชาร์จ ปล่อยเพื่อใช้</small><br>" +
-      ["เล็งและชาร์จ", "กดค้างโจมตีซ้ำ"]
-        .map((v, i) => btn(v, "p.mode=" + i + ";setupPad()", p.mode === i))
-        .join("") +
-      "<h3>รูปแบบปุ่ม</h3>" +
-      ["คลาสสิก", "เหลี่ยม", "โปร่งใส"]
-        .map((v, i) =>
-          btn(v, "p.style=" + i + ";hotbar();setupPad()", p.style === i),
-        )
-        .join("") +
-      btn("ลากย้ายและปรับขนาด", "editButtons()", true) +
-      "<h3>เลือกของในช่องลัด</h3>" +
-      p.hot
-        .map(
-          (v, i) =>
-            "<p>" +
-            (i + 1) +
-            " " +
-            [...p.unlocked, 7, 8, null]
-              .map((j) =>
-                btn(
-                  j == null ? "ว่าง" : j <= 4 ? weapons[j] : items[j],
-                  "p.hot[" + i + "]=" + j + ";setupPad()",
-                  j === v,
-                  j == null ? -1 : j <= 4 ? 13 + j : j,
-                ),
-              )
-              .join("") +
-            "</p>",
-        )
-        .join(""),
-  );
 }
 function aimControls() {
   let b = $("hit");
@@ -239,7 +157,8 @@ function charge() {
   return aim
     ? clamp(
         (t - aim.at) /
-          ([0.75, 0.95, 1.3, 1, 0.6][p.weapon] * (1 - 0.25 * learn(1))),
+          ([0.75, 0.95, 1.3, 1, 0.6][p.weapon] *
+            (1 - 0.25 * learn(1) - (p.weapon === 3 ? 0.18 * learn(58) : 0))),
         0,
         1,
       )
@@ -247,11 +166,11 @@ function charge() {
 }
 function attack(angle = null, power = 0) {
   if (room || paused || cd > 0) return;
-  if (guestMode()) return helpStrike();
+
   if (p.dartMode) return fireDart(angle);
   let w = p.weapon;
-  cd = [0.34, 0.48, 0.76, 0.5, 0.27][w];
-  let target = nearUnits()
+  cd = [0.34, 0.48, 0.76, 0.5, 0.27 - 0.05 * learn(71)][w];
+  let target = combatUnits()
     .filter(
       (e) =>
         Math.abs(e.x - p.x) < 9 && alive(e) && dist(p, e) < (w === 3 ? 9 : 3),
@@ -279,6 +198,17 @@ function attack(angle = null, power = 0) {
       (1 + power * 1.65) *
       (learn(2) && combo % 3 === 0 ? 2 : 1),
   );
+  dmg = Math.round(
+    (dmg +
+      [
+        4 * learn(45),
+        5 * learn(46),
+        8 * learn(47),
+        5 * learn(55) + 12 * learn(59),
+        3 * learn(70) + 5 * learn(73) + 12 * learn(74),
+      ][w]) *
+      (1 + (w <= 2 ? 0.2 * learn(49) : 0)),
+  );
   beep(130 + w * 42 + power * 130);
   if (w === 3) {
     for (let a of learn(13) ? [-0.18, 0, 0.18] : [0])
@@ -287,13 +217,16 @@ function attack(angle = null, power = 0) {
         y: p.y,
         dx: Math.cos(heading + a),
         dy: Math.sin(heading + a),
-        life: 1 + power * 0.65,
+        life: 1 + power * 0.65 + 0.25 * learn(57),
         dmg,
-        blast: learn(14) && power > 0.95,
+        blast: !!learn(59) || (learn(14) && power > 0.95),
       });
     return;
   }
-  let reach = [1.9, 2.85 + learn(11), 2.2, 0, 1.36][w] + power * 0.78;
+  let reach =
+    [1.9, 2.85 + learn(11), 2.2, 0, 1.36][w] +
+    power * 0.78 +
+    0.4 * (w === 4 ? learn(72) : learn(48));
   strike(reach, dmg, p, w === 2 || (w === 4 && learn(4)) ? null : heading);
   if (power > 0.9) {
     burst(p, "#ffe18c");
@@ -303,7 +236,7 @@ function attack(angle = null, power = 0) {
 function castMagic() {
   let cost = 20 - 5 * learn(15);
   if (paused || room) return;
-  if (guestMode()) return helpStrike();
+
   if (p.magicLocked) return note("ปลดล็อกเวทเมื่อทำเควสชาวเมืองสำเร็จ หรือถึง Lv.2");
   if (magic > 0 || p.mp < cost) return;
   p.mp -= cost;
@@ -311,31 +244,45 @@ function castMagic() {
   wave = 0.46;
   beep(870, 0.25);
   if (p.cast === 2) {
-    p.hp = Math.min(maxhp(), p.hp + 48);
+    p.hp = Math.min(maxhp(), p.hp + 48 + 24 * learn(62));
     burst(p, "#a0ff9a");
     return;
   }
-  if (p.cast === 1) enemyFreeze = t + 2.4;
+  if (p.cast === 1) enemyFreeze = t + 2.4 + learn(63);
   strike(
     p.cast === 3 ? 3 : 4,
     (29 +
       p.level * 2 +
       p.skill[1] * 7 +
       learn(16) * 12 +
+      8 * learn(60) +
+      (p.cast === 3 ? 18 * learn(64) : 0) +
       (p.job === 1 ? 14 : 0)) *
       (p.cast === 3 ? 2 : 1),
   );
 }
 function evade() {
   if (room || paused || roll > 0) return;
-  roll = 1.42 - 0.5 * learn(6);
+  roll = 1.42 - 0.19 * learn(50) - 0.5 * learn(6);
   blink = 0.28 + 0.24 * learn(7);
-  dashUntil = t + 0.18 + 0.07 * learn(5);
-  if (!guestMode() && learn(8)) strike(2, 22);
+  dashUntil = t + 0.18 + 0.05 * learn(51) + 0.07 * learn(5);
+  if (learn(8) || learn(52) || learn(54))
+    strike(2 + learn(54), 22 * learn(8) + 12 * learn(52) + 10 * learn(54));
+  if (learn(53)) p.hp = Math.min(maxhp(), p.hp + 5);
   if (learn(9)) p.mp = Math.min(maxmp(), p.mp + 8);
   beep(275);
 }
 function combatFX(x, y) {
+  skillArt(x, y, {
+    arc,
+    heading,
+    weapon: p.weapon,
+    cast: p.cast,
+    wave,
+    dash: t < dashUntil,
+    rank: learn(49) + learn(54) + learn(74),
+    face,
+  });
   for (let a of trail) {
     c.globalAlpha = clamp((a.until - t) * 2, 0, 0.5);
     person(X(a.x), Y(a.y), p.hair, "#68ffff", true);
@@ -474,7 +421,7 @@ function freeLand(x, y) {
     y >= 0 &&
     x < N &&
     y < N &&
-    tiles[id] === "grass" &&
+    sample(x, y) === "grass" &&
     (!cells[id] || cells[id].type === "resource") &&
     !p.build[id] &&
     !plotAt(x, y)
@@ -517,6 +464,7 @@ function plotPreview() {
     " • " +
     plotCost() +
     " เหรียญ";
+  translatePanel($("deed"));
 }
 function buyLand() {
   let a = survey;
@@ -653,14 +601,15 @@ const chance = [
   "ตลาดเร่บนหลังเต่า",
   "บ่อน้ำสะท้อนดวงจันทร์สองดวง",
 ];
-function meet(i) {
+function meet(i, o = p) {
   p.events++;
   p.lastEvent = i;
   if (i < 4) {
-    encounter = { x: p.x, y: p.y - 1 };
+    nearCache = null;
+    encounter = { x: o.x, y: o.y };
     for (let d of [-1, 1]) {
-      let x = clamp(p.x + d * 2.8, 0.5, N - 0.5),
-        y = p.y;
+      let x = clamp(o.x + d * 1.6, 0.5, N - 0.5),
+        y = o.y;
       units.push({
         x,
         y,
@@ -705,11 +654,15 @@ function meet(i) {
 }
 function resolveEvent(i) {
   if (i < 8 && !take([[[4, 3, 0, 2][i - 4], 1]])) return;
-  if (i === 14) return shop();
+  if (i === 14) {
+    sceneDone();
+    return shop();
+  }
   if (i === 9) {
     if (!pay(10)) return;
     p.pin = center(5);
   }
+  sceneDone();
   if (i === 15) p.hp = maxhp();
   else if (i === 10) p.stars++;
   else if (i !== 9) p.inv[[6, 9, 8, 7][i % 4]]++;
@@ -732,7 +685,7 @@ function resolveEvent(i) {
     ][i - 4],
   );
 }
-function roadEvents(dt, speed) {
+function roadEvents(dt, speed, dx = 0, dy = 0) {
   trail = trail.filter((a) => a.until > t);
   if (t < dashUntil) trail.push({ x: p.x, y: p.y, until: t + 0.23 });
   if (encounter) {
@@ -740,7 +693,9 @@ function roadEvents(dt, speed) {
       let ok = dist(p, encounter) <= 13;
       for (let i = units.length - 1; i >= 0; i--)
         if (units[i].bandit) units.splice(i, 1);
+      nearCache = null;
       encounter = null;
+      sceneDone();
       if (ok) {
         p.rescued++;
         p.gold += 42;
@@ -751,13 +706,7 @@ function roadEvents(dt, speed) {
     }
     return;
   }
-  if (walking && dist(p, center(z())) > 14) walked += speed;
-  if (walked > 35) {
-    walked = 0;
-    let i = Math.floor(Math.random() * chance.length);
-    if (nextMeeting()) return;
-    meet(i === p.lastEvent ? (i + 1) % chance.length : i);
-  }
+  sceneTick(speed, dx, dy);
 }
 function wildlife() {
   for (let e of units) e.kind = e.j ? (e.i + e.j) % 6 : 6;
@@ -768,8 +717,8 @@ function wildlife() {
       if (
         a >= N ||
         b >= N ||
-        tiles[b * N + a] !== "grass" ||
-        dist({ x: a, y: b }, center(zone(a, b))) < 11
+        sample(a, b) !== "grass" ||
+        dist({ x: a, y: b }, center(zone(a, b))) < radiusFor(zone(a, b)) + 2
       )
         continue;
       let beast = rand(a, b) > 0.43,
@@ -1081,28 +1030,6 @@ function lakes(x, y, i) {
       0.57, 0.65, 0.69, 0.64, 0.5, 0.54, 0.72, 0.66, 0.62, 0.52, 0.72, 0.63,
     ][i]
   );
-}
-function beltLayout() {
-  let bar = $("belt"),
-    root = $("hud"),
-    v = positions.belt || {},
-    w = root.clientWidth,
-    h = root.clientHeight;
-  if (!w || !h) return;
-  let size = clamp(Math.round(47 * (v.scale || 1)), 42, 62),
-    len = Math.min(w, 4 * size + 12),
-    x = (w - len) * (v.x ?? 0.5),
-    y =
-      (h - size - 4) *
-      (v.y ?? (w < 540 ? Math.max(0, 1 - 143 / (h - size - 4)) : 1));
-  Object.assign(bar.style, {
-    width: len + "px",
-    height: size + "px",
-    left: x + "px",
-    top: y + "px",
-    bottom: "auto",
-    transform: "none",
-  });
 }
 function dragBelt() {
   let el = $("belt"),

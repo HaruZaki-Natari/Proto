@@ -302,7 +302,7 @@ function trackStop(id, j) {
   if (!o) return note("ไม่พบตำแหน่ง");
   if (!p.gates.includes(id) && !discovered(o.x, o.y)) return guideTo(id);
   p.pin = { x: o.sx ?? o.x, y: o.sy ?? o.y };
-  room = null;
+  if (room?.order && !room.order.paid) return exitBuilding();
   resume();
   note("ปักหมุด • " + zones[id]);
 }

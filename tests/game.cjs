@@ -18,6 +18,7 @@ global.localStorage = {
   getItem: (k) => store[k],
   setItem: (k, v) => (store[k] = v),
 };
+store["af.lang"] = "th";
 global.window = global;
 global.innerWidth = 960;
 global.innerHeight = 540;
@@ -33,6 +34,13 @@ for (const f of [
   "wild",
   "station",
   "party",
+  "english",
+  "languages",
+  "traveler",
+  "districts",
+  "venues",
+  "happenings",
+  "radiance",
   "game",
 ])
   vm.runInThisContext(fs.readFileSync("assets/" + f + ".js", "utf8"));
@@ -43,7 +51,7 @@ assert.equal(z(), 5);
 assert.equal(p.gold, 0);
 assert.ok(p.inv.every((v) => v === 0));
 assert.equal(p.sword, 0);
-assert.deepEqual(p.hot, [4, null, null, null]);
+assert.deepEqual(p.hot, [4, ...Array(9).fill(null)]);
 assert.equal(nearest().type, "npc");
 interact();
 assert.match(els.panel.innerHTML, /มะลิ/);
@@ -538,7 +546,8 @@ console.log(
   assert.equal(objects.filter((o) => o.type === "vista").length, 180);
   const view = objects.find((o) => o.type === "vista" && o.i === 5);
   restView(view);
-  panorama();
+  assert.ok(vista);
+  draw();
   endView();
   restView(view);
   endView();
@@ -592,5 +601,271 @@ console.log(
   assert.deepEqual(readBackup(JSON.stringify(p)).pets, p.pets);
   console.log(
     "PASS 0.0.5 migration, maps, flight, lookouts, barriers, taming, mounts, shop, 45 talents, 20 new encounters",
+  );
+}
+// 0.0.7 world streaming, wards, interactions and per-address floor plans.
+{
+  start(5, 0, 1);
+  stopFilm();
+  p.gold = 9999;
+  p.inv.fill(100);
+  p.stars = 99;
+  const go = (o) => {
+    p.x = o.x;
+    p.y = o.y;
+    ensureView();
+  };
+  const inside = (sub, i = 5) => {
+    let o = objects.find(
+      (v) => v.type === "venue" && v.sub === sub && v.i === i,
+    );
+    go(o);
+    interact();
+    return o;
+  };
+  const useProp = (k, n = 0) => {
+    let a = furniture().filter((a) => a.k === k)[n];
+    assert.ok(a, k);
+    room.x = a.x;
+    room.y = a.y;
+    assert.equal(roomTarget().k, k);
+    indoorAction();
+  };
+  assert.equal(peoples.length, 20);
+  assert.equal(talents.length, 75);
+  for (let i = 0; i < 36; i++) {
+    const sites = objects.filter((o) => o.type === "venue" && o.i === i);
+    assert.ok(sites.length >= 7);
+    for (let v of sites) {
+      assert.ok(insideWard(v));
+      assert.equal(cells[v.id], v);
+      assert.notEqual(tiles[v.id], "path");
+    }
+    const a = center(i);
+    go(a);
+    assert.ok(insideWard({ ...a, x: a.x + radiusFor(i) - 0.01 }));
+    assert.ok(!insideWard({ ...a, x: a.x + radiusFor(i) + 0.01 }));
+    assert.ok(
+      units.filter((o) => o.i === i && !o.beast).every((o) => !insideWard(o)),
+    );
+    for (let sub of [0, 1, 2, 3, 5, 6]) {
+      inside(sub, i);
+      assert.equal(room?.site?.sub, sub);
+      assert.ok(
+        roomProps()
+          .filter((v) => v.k === "seat")
+          .every((v) => Math.abs(v.x - 7) > 1.5),
+      );
+      draw();
+      exitBuilding();
+    }
+  }
+  console.log("PASS 36 ward sizes and venue entrances");
+  for (let v of objects.filter((o) => o.type === "vista")) {
+    assert.ok(tiles[v.id] !== "path");
+    assert.ok(v.x % 160 !== 80.5 && v.y % 160 !== 80.5);
+  }
+  let seat = objects.find((o) => o.type === "vista" && o.i === 5);
+  go(seat);
+  p.y += 0.25;
+  draw();
+  let pos = [p.x, p.y, cx, cy];
+  interact();
+  assert.equal(vista, seat);
+  draw();
+  assert.deepEqual([p.x, p.y, cx, cy], pos);
+  endView();
+  assert.deepEqual([p.x, p.y, cx, cy], pos);
+  let castle = inside(4, 0);
+  assert.ok(!room);
+  permit(castle.id);
+  assert.ok(!room);
+  p.quests[0] = 2;
+  permit(castle.id);
+  useProp("stairs");
+  assert.equal(room.level, 1);
+  useProp("stairs");
+  exitBuilding();
+  inside(0);
+  useProp("counter");
+  orderMeal(3);
+  const cost = room.order.price;
+  p.hp = 1;
+  useProp("seat");
+  t += 2;
+  update(0.02);
+  assert.ok(room.sitting && room.order.eaten && p.hp > 1);
+  indoorAction();
+  assert.ok(!room.sitting);
+  let g = p.gold;
+  useProp("checkout");
+  settle();
+  assert.equal(p.gold, g - cost);
+  assert.ok(!room.order);
+  tip(1);
+  assert.equal(p.gold, g - cost - 1);
+  useProp("exit");
+  assert.ok(!room);
+  inside(1);
+  useProp("rack");
+  holdArm(0);
+  assert.equal(room.order.rack, 0);
+  useProp("rack");
+  assert.match(els.panel.innerHTML, /วางคืน/);
+  room.order = null;
+  resume();
+  holdArm(3);
+  let w = room.order.n;
+  useProp("counter");
+  settle();
+  assert.ok(p.unlocked.includes(w));
+  holdArm(2);
+  exitBuilding();
+  assert.ok(room);
+  flee();
+  update(0.01);
+  assert.ok(guard && p.fine);
+  pay(p.fine);
+  p.fine = 0;
+  update(0.01);
+  assert.equal(guard, null);
+  inside(2);
+  wearStyle(2);
+  assert.ok(p.back && p.closet.length === 1);
+  exitBuilding();
+  inside(3);
+  unlock(45);
+  assert.ok(!learn(45));
+  for (let j = 9; j <= 14; j++) {
+    lesson(j);
+    for (let n = 1; n < 5; n++) unlock(j * 5 + n);
+  }
+  assert.equal(p.nodes.length, 30);
+  exitBuilding();
+  for (let cast = 0; cast < 4; cast++) {
+    magic = 0;
+    p.cast = cast;
+    p.mp = 100;
+    p.magicLocked = false;
+    castMagic();
+    draw();
+  }
+  console.log(
+    "PASS seated dining, checkout, tips, theft, pursuit, castle pass, outfits and 30 academy skills",
+  );
+  let homeSite = objects.find((o) => o.i === 5 && o.type === "house");
+  go(homeSite);
+  interact();
+  finishHouse(0, 3);
+  finishHouse(1, 4);
+  finishHouse(2, 2);
+  let wood = p.inv[0];
+  brush = 1;
+  paintHome(24);
+  assert.equal(p.inv[0], wood);
+  paintHome(11);
+  assert.equal(p.inv[0], wood - 1);
+  brush = 0;
+  paintHome(11);
+  assert.equal(p.inv[0], wood);
+  brush = 2;
+  paintHome(10);
+  resume();
+  useProp("placed");
+  assert.ok(room.sitting);
+  getUp();
+  useProp("stairs");
+  assert.equal(room.level, 1);
+  brush = 15;
+  paintHome(12);
+  draw();
+  let blueprint = readBackup(JSON.stringify(p)).homes[homeSite.id];
+  assert.deepEqual(blueprint, {
+    theme: 3,
+    plan: 2,
+    roof: 4,
+    decor: { 10: 2, 112: 15 },
+  });
+  exitBuilding();
+  start(5);
+  assert.deepEqual(p.homes[homeSite.id], blueprint);
+  enterHome(homeSite);
+  for (let j of [0, 1, 2]) {
+    furnish(j);
+    furnish(j, true);
+    for (let [slot, n] of blueprints[j]) {
+      assert.ok(!reserved(slot));
+      assert.equal(planFor().decor[slot], n);
+    }
+  }
+  let materials = p.inv.slice(0, 2);
+  furnish(2, true);
+  assert.deepEqual(p.inv.slice(0, 2), materials);
+  readBackup(JSON.stringify(p));
+  room.x = room.w / 2;
+  room.y = room.h - 1;
+  for (let i = 0; i < 25; i++) walkRoom(0, -0.2);
+  assert.ok(room.y < 4);
+  exitBuilding();
+  assert.equal(p.hot.length, 10);
+  go({ x: 105, y: 126 });
+  let tileCount = Object.keys(tiles).length;
+  let sig = JSON.stringify(localObjects(3));
+  go({ x: 849, y: 875 });
+  assert.ok(!tiles[126 * N + 105]);
+  go({ x: 105, y: 126 });
+  assert.equal(JSON.stringify(localObjects(3)), sig);
+  assert.ok(tileCount < 10000);
+  addPet(3);
+  p.buddy = 0;
+  followPet(0.05);
+  let oldPetX = follower.x;
+  p.x += 6;
+  followPet(0.05);
+  assert.ok(follower.x > oldPetX && dist(follower, p) > 2);
+  walking = true;
+  for (let j = 0; j < 37; j++) {
+    go({ x: 105, y: 126 });
+    scenery = null;
+    assert.ok(stageScene(1, 0, j));
+    assert.ok(dist(p, scenery) > W / 64);
+    let event = scenery;
+    go(event);
+    sceneTick(0, 0, 0);
+    assert.ok(!paused);
+    draw();
+    if (j < 4) {
+      assert.ok(encounter);
+      strike(5, 500);
+      roadEvents(0.02, 0);
+      assert.ok(!encounter);
+    } else {
+      assert.equal(nearest(), event);
+      interact();
+      assert.ok(paused);
+      resume();
+    }
+    scenery = null;
+  }
+  setLanguage("en");
+  for (let cue of opening) {
+    assert.doesNotMatch(tr(cue.line), /[ก-๛]/);
+    assert.doesNotMatch(tr(cue.who), /[ก-๛]/);
+  }
+  for (let line of [
+    ...talents,
+    ...peoples,
+    ...zones,
+    ...lore,
+    ...story,
+    ...endings,
+    ...chance,
+    ...roadTales.flat(),
+    ...dishes,
+    ...furnitureNames,
+  ])
+    assert.doesNotMatch(String(tr(line)), /[ก-๛]/);
+  console.log(
+    "PASS floor plans, free aisles, save round trip, streamed terrain, follower distance, 37 physical events, English dialogue",
   );
 }

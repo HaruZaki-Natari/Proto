@@ -369,3 +369,151 @@ for i,pal in enumerate(['897a9f d4d6f6 ffffff','804147 d88045 ffb958','52323e 98
   if i in [9,10,11]:star(9,9+d,cyan)
   outline(40,36)
 save('pets')
+# Race crests and modular accessories. The central 32x40 pixels match actors.png.
+init(48*8,48*7)
+colors=[cyan,white,leaf,red,gold,violet,pink,blue,bronze,navy,lite,'5df0c4']
+for n in range(56):
+ offset(n%8*48,n//8*48)
+ a=colors[n%12];b=blend(a,ink,.45)
+ if n<20:
+  for side in (-1,1):
+   def bar(x,y,w,h,col):box(24+x if side==1 else 24-x-w,y,w,h,col)
+   if n in (1,2,13,17):
+    for j in range(8):bar(8+j,19-j//2,1,8-j,b);bar(8+j,19-j//2,1,max(1,6-j),a if n!=1 else 'ffd2a7')
+    bar(9,25,2,3,gold)
+   if n in (4,5,6,7,8,9,11,15,17):
+    h=8 if n==7 else 6
+    for j in range(h):
+     k=7+(h-j)//2;x=k+(2 if n==9 and j<4 else 0);w=min(6,2+j if n!=7 else 4)
+     bar(x,10-h+j,w,2,b);bar(x+1,10-h+j,max(1,w-1),1,a)
+     if j>2 and n in (4,5,6,7):bar(x+1,11-h+j,2,1,pink)
+    bar(7,11,5,1,gold)
+   if n in (8,9,10,12,18,19):
+    for j in range(6):
+     x=21-j;v=15+3*j;h=12 if n==12 else 8-j
+     for u in range(h):bar(x-u,v+u,2,4,b);bar(x-u,v+u,1,2,white if n in (10,18) else a)
+    if n==12:gem(24+side*19,22,2,lite,white)
+   if n in (6,16,5,4):
+    for j in range(12):oval(24+side*(9+j//2),37-j,2+(n==6),3,white if j>8 else a)
+   if n==3:bar(4,22,5,6,bronze);bar(2,27,5,5,brown);bar(2,28,2,3,gold)
+   if n in (14,19,16):
+    for j in range(3):gem(24+side*(5+j*3),9+j*2,3,leaf if n==14 else cyan,pine if n==14 else blue)
+    star(24+side*10,11,pink if n==14 else white)
+   if n in (10,19):bar(0,2,8,1,lite);bar(7,3,3,2,gold);bar(0,5,8,1,gold)
+   if n==15:bar(7,24,7,8,'617a8b');bar(8,25,5,5,'91b3b5');gem(24+side*10,28,2,blue,cyan)
+   if n==11:bar(2,24,1,2,white)
+ elif n<32:
+  r=n%4
+  if r==0:
+   for j in range(10):box(22-j,3+j,4+2*j,1,a if j<7 else b)
+   box(10,12,28,2,gold);star(18,8)
+  elif r==1:
+   oval(24,11,14,5,b);oval(23,9,13,4,a);gem(31,10,3,white,gold)
+  elif r==2:
+   for j in range(5):gem(14+5*j,10-abs(2-j)%2*2,3,a,gold)
+   box(12,12,24,2,b);star(24,11)
+  else:
+   for j in range(6):oval(32+round(math.sin(j*1.05)*4),15+round(math.cos(j*1.05)*4),2,2,a)
+   gem(32,15,2,lite,bronze)
+ elif n<44:
+  box(16,26,16,4,b);box(16,26,16,2,a);gem(24,29,2,gold,white)
+  for j in range(n%4+2):box(16-j,28+j,4,4,a)
+ else:
+  for s in (-1,1):
+   for j in range(9):line(24+s*8,27+j,24+s*(14+j%4),22+j*(1+n%2),a if j%3 else b,2)
+   gem(24+s*13,29,2,lite,gold)
+ outline(48,48)
+save('crests')
+# Interior furnishings, shop fittings and plated meals, one 40x48 sprite per cell.
+init(8*40,6*48)
+def timber(x,y,w,h):
+ box(x,y,w,h,brown);box(x+1,y+1,w-2,h-3,bronze);box(x,y,w,2,'edab62');box(x+1,y+1,w-2,1,'f7d588')
+def trunk(x,y,w,h):
+ for d in [x+1,x+w-4]:box(d,y+h-2,3,5,brown)
+ timber(x,y,w,h)
+ for d in [x+2,x+w-4]:box(d,y+3,2,h-5,'8e4738')
+def pot(x,y,a):
+ oval(x,y,6,2,brown);box(x-6,y-8,13,8,bronze);box(x-8,y-10,17,4,brown);box(x-8,y-10,17,2,a);box(x-5,y-6,2,5,'ee9163')
+def shelf(x,y,w):
+ for j in range(6):
+  h=6+(j*7%3);b=[blue,leaf,red,violet,cyan,gold][j];box(x+4*j,y-h,3,h,b);box(x+4*j,y-h+2,3,1,white)
+ timber(x-3,y,w,3)
+for n in range(48):
+ offset(n%8*40,n//8*48)
+ a=colors[n%12];s=blend(a,ink,.47)
+ if n in (1,2):
+  w=16 if n==1 else 32;x=20-w//2
+  for j in [x+1,x+w-4]:box(j,35,4,8,brown);box(j,40,4,2,gold)
+  timber(x,17,w,20);box(x+2,20,w-4,11,'923452');box(x+3,20,w-6,9,'be5060');box(x+3,20,w-6,2,'f98275');box(x+1,29,w-2,5,'ed875b');box(x+1,29,w-2,2,'ffc781');gem(20,24,2,lite,gold)
+  if n==2:
+   for j in [4,30]:timber(j,25,6,10);box(j,24,6,5,'d36560')
+ elif n in (3,19,26,27):
+  trunk(3,24,34,16);box(4,23,32,7,'d88545');box(4,25,32,1,'f9cc77');box(6,27,27,1,'9a4937')
+  if n==3:
+   oval(18,22,11,4,white);oval(18,22,9,3,'4f8288');oval(17,18,5,6,cyan);box(13,13,9,2,gold);box(16,10,3,3,gold);box(9,16,4,3,cyan);box(22,16,3,5,cyan)
+  if n==19:line(11,25,20,10,brown,3);line(15,8,25,14,'aacbd1',4);gem(28,22,4,blue,cyan)
+  if n==26:
+   for j in range(4):oval(9+j*7,24-j%2*3,4,4,colors[3+j]);dot(8+j*7,23-j%2*3,white)
+  if n==27:box(6,18,28,7,red);box(8,20,24,2,gold);gem(20,22,4,lite,bronze)
+ elif n in (4,5,21,22):
+  trunk(5,6,30,34);box(7,9,26,29,brown)
+  if n==4:
+   for y in [17,27,37]:shelf(8,y,30)
+  elif n==22:
+   oval(20,8,10,5,bronze);oval(20,16,10,10,gold);oval(20,16,8,8,'fff1c1');line(20,16,20,10,brown);line(20,16,24,18,brown);box(19,26,2,8,gold);gem(20,34,3,lite,bronze)
+  else:
+   for j in [8,21]:
+    box(j,10,11,26,bronze if n==5 else 'f7cc8b');box(j+2,12,7,18,'a15842' if n==5 else 'e6b687');gem(j+5,20,3,gold,'e19b60');box(j+1,32,9,2,brown)
+   for j in [16,21]:box(j,25,3,3,lite)
+ elif n==6:
+  trunk(6,23,28,17);box(7,30,26,3,brown);box(8,23,24,4,'ee9060');box(17,30,6,6,gold);box(19,31,2,4,ink)
+  for j in [9,28]:box(j,23,2,16,gold)
+ elif n in (7,8,9,25):
+  pot(20,41,cyan if n==7 else gold)
+  if n==9:
+   for y,w in [(28,13),(21,10),(14,7)]:
+    for j in range(11):box(20-w*j//10,y-10+j,1+w*j//5,2,pine if j>7 else '4baf76')
+   star(20,4)
+  else:
+   for j in range(7):
+    x=20+round(12*math.sin(j*9));y=10+round(abs(x-20)*.8)+j%2*3;line(20,31,x,y,pine,2);oval(x,y+4,4,3,leaf);oval(x,y+6,3,2,'328260');
+    if n in (7,25):oval(x,y,4,3,pink if j%2 else white);star(x,y,gold)
+ elif n==10:
+  trunk(5,34,30,6);box(4,15,32,19,navy);box(6,16,28,16,'266ca0');box(6,17,28,2,cyan);box(7,19,2,11,'57bed1');box(12,30,21,2,gold)
+  for j in range(4):box(11+j*5,28-j,2,3+j,leaf);dot(12+j*4,20+j%2*5,white)
+  oval(23,23,4,2,'ff9d60');box(17,21,2,4,'f36662');dot(25,22,ink)
+ elif n in (14,15):
+  oval(20,40,9,3,brown);box(19,19,3,22,gold);box(16,35,9,4,bronze);oval(20,17,9,9,bronze);oval(20,16,7,9,'ffaf50' if n==14 else violet);oval(19,16,4,6,lite if n==14 else cyan);box(12,8,17,3,brown);box(13,8,15,2,gold);box(12,22,17,2,gold);gem(20,6,3,gold,lite);star(19,15)
+ elif n in (16,17):
+  trunk(3,15,34,25);box(6,18,28,21,'504157');box(10,23,20,16,ink);oval(20,28,10,8,ink)
+  for j in range(5):oval(13+j*3,34,3,4+j*3%7,'ff6329');oval(13+j*3,36,2,2+j%3,lite)
+  if n==17:oval(20,11,9,5,navy);box(10,7,21,3,cyan);box(18,4,5,3,bronze)
+  else:box(8,8,5,7,red);star(10,6);gem(29,11,4,leaf,pine)
+ elif n==18:
+  trunk(6,12,28,29);box(8,15,24,20,'ffe1af');box(10,16,20,7,white);box(8,25,24,13,'9e4b77');box(8,25,24,3,pink);box(8,29,24,1,'ffde8a');gem(20,33,3,gold,'dd716f')
+ elif n==20:
+  trunk(2,16,36,24);box(4,18,32,10,'4b2837');box(4,27,32,8,white);box(16,20,9,5,lite)
+  for j in range(9):box(5+j*3,27,2,5 if j%3 else 8,ink)
+ elif n==23:
+  box(17,9,6,32,brown);box(5,18,30,4,bronze);oval(20,13,7,7,'f3b872');box(13,11,14,3,red);trunk(13,19,14,12);gem(20,25,4,red,white);box(11,40,18,3,brown)
+ elif n==24:
+  trunk(8,30,24,10);gem(20,17,11,violet,blue);gem(18,15,7,cyan,'538ede');star(16,12);star(31,7)
+ elif n>=28:
+  j=n-28;oval(20,35,17,6,'9e7b80');oval(20,33,17,6,white);oval(20,33,14,4,'ddba99');oval(20,32,14,4,'ffefc1')
+  if j in (0,3,5,7,8,18):
+   oval(20,28,13,8,blue if j%2 else red);oval(20,25,14,6,white);oval(20,25,12,4,'ab5635' if j!=8 else pine)
+   for b in range(5):oval(12+b*4,25+b%2,2,2,colors[(j+b)%12])
+   if j==7:line(23,26,33,9,brown,2);line(21,26,29,9,bronze,2)
+  elif j in (2,9,10,19):
+   for b in range(3):box(9+b,28-b*5,22-b*2,6,'d47851' if j==19 else 'ffb490');box(9+b,28-b*5,22-b*2,2,white)
+   oval(20,15,5,4,red);dot(19,14,white);box(20,10,4,3,leaf)
+  elif j in (11,12,13,14):
+   for b in range(3):
+    x=9+b*11;oval(x,28,5,6,white);box(x-5,23,10,4,['ef7562',ink,gold,'ecbd7a'][j-11]);box(x-4,24,7,1,lite)
+    if j==12:box(x-2,27,5,7,ink)
+  else:
+   for b in range(4):
+    x=9+b*7;y=28-b%2*3;oval(x,y,5,5,brown);oval(x,y-2,5,5,bronze if j%2 else gold);line(x-3,y-5,x+1,y-1,'ffe898');box(x+2,y+2,4,2,pine)
+  for b in (5,31):box(b,31,4,2,leaf)
+ outline(40,48)
+save('interiors')

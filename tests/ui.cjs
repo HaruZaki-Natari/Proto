@@ -43,17 +43,27 @@ function bag() {
   id("bagBtn").click();
 }
 id("splash").click();
+assert.equal(d.documentElement.lang, "en");
+assert.match(id("panel").textContent, /Begin journey/);
+click("English");
+click("ไทย");
 click("เลือกเซฟ");
 click("4 – 6");
 assert.ok(buttons().some((b) => b.textContent.includes("ช่อง 6")));
 click("1 – 3");
 click("ช่อง 1");
+click("เอลฟ์");
+click("สูงมาก");
+click("อวบ");
 id("heroName").value = "เรน<em>1";
+click("หน้าตา");
 click("มวยคู่");
 click("แดง");
 click("โกโก้");
+click("ชุด");
 click("ใบชา");
 assert.equal(id("heroName").value, "เรน<em>1");
+click("พรสวรรค์");
 click("นักดาบ");
 click("เริ่มการเดินทาง");
 assert.equal(id("reel").hidden, false);
@@ -68,7 +78,13 @@ assert.deepEqual(
   [save().hair, save().cut, save().skin, save().outfit],
   [2, 2, 2, 1],
 );
+assert.deepEqual([save().race, save().height, save().shape], [1, 4, 3]);
 click("แต่งตัว");
+assert.equal(
+  buttons().some((e) => e.textContent === "เผ่า"),
+  false,
+);
+click("ชุด");
 assert.equal(d.querySelectorAll("button:disabled").length, 2);
 click("ราตรี");
 click("บันทึกชุด");
@@ -109,7 +125,7 @@ win.frame(50);
 b.onpointerup({ pointerId: 1, clientX: 50, clientY: 10 });
 win.frame(70);
 assert.deepEqual(errors, []);
-assert.equal(d.querySelectorAll("#belt button").length, 4);
+assert.equal(d.querySelectorAll("#belt button").length, 10);
 bag();
 click("ระบบ");
 click("หน้าหลัก");
@@ -154,6 +170,14 @@ for (const data of [
   "{}",
   ...[
     { hot: [] },
+    { race: 20 },
+    { shape: -1 },
+    { hot: [4, 7, 8, 3, null, 12, 99, null, 2, null] },
+    { homes: { 1: { theme: 1, roof: 0, plan: 1, decor: { 14: 1 } } } },
+    { closet: [37] },
+    { lessons: [99] },
+    { fine: -2 },
+    { favors: { 2: -4 } },
     { job: 3 },
     { inv: null },
     { chest: {} },
@@ -179,5 +203,44 @@ assert.ok(id("reel").hidden);
 assert.deepEqual(errors, []);
 console.log(
   "DOM PASS offline party menu, title, rename, duplicate, delete, restore, file round trip and invalid imports",
+);
+function touch(type, idNum, x) {
+  let e = new win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 90 });
+  Object.defineProperty(e, "pointerId", { value: idNum });
+  id("world").dispatchEvent(e);
+}
+for (let [x, goal] of [
+  [380, 1.55],
+  [135, 0.67],
+]) {
+  touch("pointerdown", 1, 100);
+  touch("pointerdown", 2, 200);
+  touch("pointermove", 2, x);
+  touch("pointerup", 1, 100);
+  touch("pointerup", 2, x);
+  assert.equal(JSON.parse(win.localStorage.getItem("af.video")).zoom, goal);
+}
+bag();
+click("ระบบ");
+click("ภาษา");
+click("English");
+assert.equal(d.documentElement.lang, "en");
+bag();
+assert.match(id("panel").textContent, /System/);
+click("Explore");
+assert.match(id("panel").textContent, /Build/);
+click("Build");
+assert.match(id("panel").textContent, /Cabin/);
+click("✕");
+id("belt").lastElementChild.click();
+click("Map");
+click("✕");
+assert.equal(
+  JSON.parse(win.localStorage.getItem("aetherfall.0013")).hot[9],
+  11,
+);
+assert.deepEqual(errors, []);
+console.log(
+  "DOM PASS English title, Thai character creation, locked race, language switching, 10th quick slot, two-finger zoom limits",
 );
 dom.window.close();

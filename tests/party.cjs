@@ -59,6 +59,13 @@ function player(hair) {
     "wild",
     "station",
     "party",
+    "english",
+    "languages",
+    "traveler",
+    "districts",
+    "venues",
+    "happenings",
+    "radiance",
     "game",
   ];
   const source = scripts
@@ -117,17 +124,39 @@ async function wait(fn, what) {
   guest("interact()");
   await wait(() => host("p.inv[2]===2"), "shared harvest");
   await wait(() => guest("Object.keys(p.loot).length"), "loot sync");
-  host("p.x+=25; p.y-=25;meet(0);units.at(-1).x=p.x+1;");
-  await wait(
-    () => guest("party.mobs.some(e=>e.bandit)&&p.x===265.5"),
-    "host movement and foes",
+  guest(
+    'menu();if(!paused||!$("panel").innerHTML.includes("bag"))throw Error("bag");resume();p.x+=201;p.y+=171;update(.01);save()',
   );
-  guest("helpStrike()");
-  await wait(() => host("units.at(-1).hp<30"), "shared damage");
-  guest("p.gold=300;save();leaveWorld()");
-  assert.equal(guest("p.gold"), 2);
-  assert.equal(guest("load(1).gold"), 2);
+  await wait(
+    () => host("dist(p,party.friend)>200"),
+    "independent movement outside host region",
+  );
+  host("p.x+=25;p.y-=25;meet(0);units.at(-1).x=p.x+1");
+  await wait(
+    () => guest("party.mobs.some(e=>e.bandit)&&dist(p,party.friend)>200"),
+    "host movement without pulling guest",
+  );
+  guest(
+    "p.x=party.friend.x;p.y=party.friend.y;p.weapon=0;attack(0);wave=.41;dashUntil=t+1;shots.push({x:p.x,y:p.y,dx:1,dy:0,life:1})",
+  );
+  await wait(
+    () =>
+      host(
+        "units.at(-1).hp<30&&party.friend.dash&&party.friend.wave>0&&party.friend.bolts.length>0",
+      ),
+    "shared damage, dash, spells and projectiles",
+  );
+  host("draw();p.race=3;wave=.44");
+  await wait(
+    () => guest("party.friend.race===3&&party.friend.wave>0"),
+    "host animation visible to guest",
+  );
+  guest("draw();p.gold=300;save();leaveWorld()");
+  assert.equal(guest("p.gold"), 300);
+  assert.equal(guest("load(1).gold"), 300);
+  assert.equal(guest("dist(p,center(5))"), 0);
   assert.equal(host("load(1).inv[2]"), 2);
+  assert.notEqual(host("load(1).gold"), 300);
   host("disconnectParty()");
   clearInterval(loop);
   console.log("PASS disconnect, guest and host save isolation");

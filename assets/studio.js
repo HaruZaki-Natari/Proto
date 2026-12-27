@@ -9,6 +9,7 @@ const jobTips = [
   "เวทโจมตีรุนแรงขึ้น",
   "เก็บข้าวได้สองเท่า",
 ];
+let designTab = 0;
 let look = null,
   facingNorth = false,
   slotPage = 0,
@@ -18,7 +19,7 @@ let look = null,
 try {
   let config = JSON.parse(localStorage.getItem("af.video") || "{}");
   if ([0, 1, 2].includes(config.quality)) quality = config.quality;
-  if ([0.85, 1, 1.15].includes(config.zoom)) zoom = config.zoom;
+  if (config.zoom >= 0.67 && config.zoom <= 1.55) zoom = config.zoom;
   softFlash = !!config.softFlash;
 } catch {}
 function esc(value) {
@@ -34,9 +35,6 @@ function glyph(i) {
     : `<i aria-hidden="true" class="glyph" style="background-position:${((i % 10) / 9) * 100}% ${(Math.floor(i / 10) / 6) * 100}%"></i>`;
 }
 const headCol = (o) => o.hair + 4 * (o.cut || 0) + 16 * (o.skin || 0);
-function actor(o, cls = "") {
-  return `<i aria-hidden="true" class="actor ${cls}" style="background-position:${(headCol(o) / 47) * 100}% ${(((o.outfit || 0) * 6) / 35) * 100}%"></i>`;
-}
 function npcLook(i) {
   return {
     hair: i % 4,
@@ -44,30 +42,6 @@ function npcLook(i) {
     skin: Math.floor(i / 3) % 3,
     outfit: (i + 2) % 6,
   };
-}
-function person(x, y, h, coat, walk = false) {
-  const self = coat === "#df3e3a" || coat === "#68ffff",
-    who = self ? p : npcLook(h),
-    sheet = $("actors"),
-    pose =
-      (self && facingNorth ? 3 : 0) +
-      (walk ? [0, 1, 0, 2][Math.floor(t * 9) % 4] : 0);
-  if (!sheet.naturalWidth && !sheet.width) return;
-  c.save();
-  c.translate(Math.round(x), Math.round(y));
-  if (self && face < 0) c.scale(-1, 1);
-  c.drawImage(
-    sheet,
-    headCol(who) * 32,
-    (who.outfit * 6 + pose) * 40,
-    32,
-    40,
-    -16,
-    -37,
-    32,
-    40,
-  );
-  c.restore();
 }
 function worldIcon(i, x, y, size = 18) {
   const sheet = $("glyphs");
@@ -113,10 +87,23 @@ function card(preview, name, fn, selected = false, sub = "", disabled = false) {
   return `<button class="card ${selected ? "chosen" : ""}" aria-pressed="${selected}" onclick="${fn}" ${disabled ? "disabled" : ""}>${preview}<span>${name}${sub ? "<small>" + sub + "</small>" : ""}</span></button>`;
 }
 function create(n, h) {
-  look = { slot: n, hair: h, skin: 0, cut: 0, outfit: 0, job: 0, name: "" };
+  designTab = 0;
+  look = {
+    race: 0,
+    height: 0,
+    shape: 0,
+    slot: n,
+    hair: h,
+    skin: 0,
+    cut: 0,
+    outfit: 0,
+    job: 0,
+    name: "",
+  };
   atelier(false);
 }
 function wardrobe() {
+  designTab = 1;
   look = { ...p };
   atelier(true);
 }
@@ -128,6 +115,7 @@ function ownsLook(i) {
   );
 }
 function chooseLook(key, value, edit) {
+  if (edit && ["race", "height", "shape"].includes(key)) return;
   if (key === "outfit" && value >= 4 && (!edit || !ownsLook(value))) return;
   const scroll = $("panel").scrollTop,
     old = $("options").scrollTop;
@@ -140,10 +128,13 @@ function chooseLook(key, value, edit) {
 function confirmLook(edit) {
   let o = look;
   if (!o) return;
-  let name = $("heroName").value.trim() || "ฮารุ";
+  let name = $("heroName").value.trim() || tr("ฮารุ");
   if (edit) {
     Object.assign(p, {
       name,
+      hat: o.hat,
+      scarf: o.scarf,
+      back: o.back,
       hair: o.hair,
       cut: o.cut,
       skin: o.skin,
@@ -156,31 +147,6 @@ function confirmLook(edit) {
 }
 function stage(o) {
   return `<div class="stage">${actor(o, "model")}<div class="caption">${outfits[o.outfit]}　·　${jobs[o.job]}</div></div>`;
-}
-function atelier(edit) {
-  const o = look;
-  function choices(title, key, list) {
-    return `<h3>${title}</h3><div class="picks size${list.length}">${list
-      .map((name, i) => {
-        let locked = key === "outfit" && i >= 4 && (!edit || !ownsLook(i));
-        return card(
-          key === "job" ? glyph([13, 29, 4][i]) : actor({ ...o, [key]: i }),
-          name,
-          `chooseLook('${key}',${i},${edit})`,
-          o[key] === i,
-          locked ? (i === 4 ? "รถด่วน 7 ตอน" : "ครัวรถไฟ 3 วัน") : "",
-          locked,
-        );
-      })
-      .join("")}</div>`;
-  }
-  page(
-    "",
-    `<div class="studio"><aside>${stage(o)}<input id="heroName" maxlength="18" aria-label="ชื่อตัวละคร" placeholder="ชื่อตัวละคร • ฮารุ" autocomplete="off"></aside><section id="options"><div class="kicker">${edit ? "WARDROBE　/　ห้องแต่งตัว" : "NEW JOURNEY　/　ช่อง " + o.slot}</div>${choices("ทรงผม", "cut", cutNames) + choices("สีผม", "hair", hairNames) + choices("สีผิว", "skin", skinNames) + choices("ชุดเดินทาง", "outfit", edit ? outfits : outfits.slice(0, 4))}${edit ? "" : choices("พรสวรรค์", "job", jobs) + '<p class="talent">' + jobTips[o.job] + " • เริ่มด้วยมือเปล่า</p>"}</section></div><footer>${btn("กลับ", edit ? "look=null;menu(1)" : "titleScreen()", false, 30)}${btn(edit ? "บันทึกชุด" : "เริ่มการเดินทาง", "confirmLook(" + edit + ")", true, edit ? 34 : 25)}</footer>`,
-    true,
-    "atelier",
-  );
-  $("heroName").value = o.name;
 }
 function stat(label, value, max, cls) {
   return `<div class="stat ${cls}"><small>${label}</small> ${Math.floor(value)} / ${max}<div><i style="width:${(100 * value) / max}%"></i></div></div>`;
@@ -201,7 +167,6 @@ const itemHelp = [
   "ทำเกราะหนังหรือผลึกอสูร",
 ];
 function menu(tab = 0, filter = 0, chosen = -1) {
-  if (guestMode()) return partyPage();
   const nav = ["สัมภาระ", "ตัวละคร", "ผจญภัย", "ระบบ"]
     .map((a, i) =>
       card(glyph([18, 20, 37, 26][i]), a, "menu(" + i + ")", tab === i),
@@ -244,6 +209,7 @@ function menu(tab = 0, filter = 0, chosen = -1) {
         : `<div class="detail">${glyph(current)}<div><b>${items[current]} × ${p.inv[current]}</b><small>${itemHelp[current]}</small></div>${current === 7 || current === 8 ? btn("ใช้", "consume(" + current + ")", true, -1) : btn(current === 6 ? "คลัง" : "คราฟต์", current === 6 ? "armory()" : "craft()", false, -1)}</div>`;
     body += tiles([
       [15, "คราฟต์", "craft()"],
+      [18, "ช่องลัด", "slotBar(0)"],
       [13 + p.weapon, "อาวุธ", "armory()", weapons[p.weapon]],
       [20, "แต่งตัว", "wardrobe()"],
     ]);
@@ -274,10 +240,11 @@ function menu(tab = 0, filter = 0, chosen = -1) {
         [37, "แผนที่", "mapPage()", p.vis.length + "/36 เขต"],
         [24, "ความทรงจำ", "archive()", p.book.length + "/36 หีบ"],
         [31, "ที่ดิน", "landPage()"],
+        ...(room && !room.site ? [[32, "แต่งบ้าน", "decorate()"]] : []),
         [
           32,
           room ? "ออกบ้าน" : "ก่อสร้าง",
-          room ? "room=null;resume()" : "buildPage()",
+          room ? "exitBuilding()" : "buildPage()",
         ],
         [39, "เควส", "journal()"],
         [23, "ค่ายพัก", "campList()", (p.camps?.length || 0) + "/324"],
@@ -290,14 +257,15 @@ function menu(tab = 0, filter = 0, chosen = -1) {
       [26, "จัดปุ่ม", "setupPad()"],
       [39, "เสียง", "p.sound=!p.sound;save();menu(3)", p.sound ? "เปิด" : "ปิด"],
       [34, "บันทึก", "save(true)"],
+      [37, "ภาษา", "languagePage()", languageName()],
       [24, "วิธีเล่น", "help()"],
       [32, "หน้าหลัก", "save();titleScreen()"],
     ]);
   page(
-    "กระเป๋า",
-    `<div class="bag"><aside>${stage(p)}<div class="who"><b>${esc(p.name)}</b>　Lv.${p.level}<div>${glyph(35)} ${p.gold}</div></div>${stats}</aside><section><nav>${nav}</nav>${body}</section></div>`,
+    "",
+    `<div class="bag"><aside>${stage(p)}<div class="who"><b>${named(p.name)}</b>　Lv.${p.level}<div>${glyph(35)} ${p.gold}</div></div>${stats}</aside><section><nav>${nav}</nav>${body}</section></div>`,
     false,
-    "backpack",
+    "backpack tab" + tab,
   );
 }
 function campList() {
@@ -481,18 +449,21 @@ function marker(o) {
     ruin: 24,
     fish: 3,
     farm: 4,
+    venue: siteIcons[o.sub],
     obelisk: 25,
   }[o.type];
   if (id == null) return;
   let v = Math.max(
     15,
     y -
-      (o.type === "house" || o.type === "shop"
+      (o.type === "house" || o.type === "shop" || o.type === "venue"
         ? 70
         : o.type === "resource" && !o.sub
           ? 58
           : 36),
   );
+  if (Math.abs(x - W / 2) < 28 && v > H / 2 - 54 && v < H / 2 + 12)
+    v = H / 2 - 68;
   oval(x, v, 11, 11, "#132239df");
   ring(x, v, 11, "#ffdf90");
   worldIcon(id, x, v, 17);
@@ -504,7 +475,7 @@ function bossHUD(visible) {
   if (enemy) {
     const html = `<b>${guardian[enemy.i]}</b>　${Math.ceil(enemy.hp)}/${enemy.max}<div><i style="width:${(100 * enemy.hp) / enemy.max}%"></i></div>`;
     if (html !== bar._last) {
-      bar.innerHTML = html;
+      bar.innerHTML = tr(html);
       bar._last = html;
     }
   }
@@ -513,9 +484,13 @@ function bossHUD(visible) {
 function nearbyRoutes() {
   return (
     '<h3>ค้นหาจุดใกล้ตัว</h3><div class="tiles">' +
-    ["ไม้", "แร่", "สมุนไพร", "ท่าปลา", "ตลาด", "บ้าน"]
+    ["ไม้", "แร่", "สมุนไพร", "ท่าปลา", "ตลาด", "บ้าน", ...siteNames.slice(0, 9)]
       .map((v, i) =>
-        card(glyph([0, 1, 2, 3, 35, 32][i]), v, "findNearby(" + i + ")"),
+        card(
+          glyph([0, 1, 2, 3, 35, 32, ...siteIcons][i]),
+          v,
+          "findNearby(" + i + ")",
+        ),
       )
       .join("") +
     "</div>"
@@ -524,11 +499,13 @@ function nearbyRoutes() {
 function findNearby(index) {
   let best,
     distance = Infinity;
-  for (const o of objects) {
+  for (const o of objects.concat(localObjects(20))) {
     if (
       index < 3
         ? o.type !== "resource" || o.sub !== index
-        : o.type !== ["fish", "shop", "house"][index - 3]
+        : index >= 6
+          ? o.type !== "venue" || o.sub !== index - 6
+          : o.type !== ["fish", "shop", "house"][index - 3]
     )
       continue;
     const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
@@ -539,8 +516,12 @@ function findNearby(index) {
   }
   if (best) {
     p.pin = { x: best.x, y: best.y };
-    room = null;
+    if (room?.order && !room.order.paid) return exitBuilding();
     resume();
-    note("ปักหมุด " + Math.round(Math.sqrt(distance)) + " ช่อง");
+    note(
+      lang === "th"
+        ? "ปักหมุด " + Math.round(Math.sqrt(distance)) + " ช่อง"
+        : "Pinned · " + Math.round(Math.sqrt(distance)) + " tiles",
+    );
   } else note("ยังไม่มีจุดนี้ในพื้นที่ที่เปิดแล้ว");
 }

@@ -185,7 +185,7 @@ function migrate(s) {
   s.version = 2;
   return s;
 }
-const cells = [],
+const cells = {},
   camps = [];
 function localObjects(radius) {
   let a = [];
@@ -222,20 +222,24 @@ function direction() {
     "→↘↓↙←↖↑↗"[(Math.round((Math.atan2(b, a) * 4) / Math.PI) + 8) % 8] +
     " " +
     Math.round(Math.hypot(a, b)) +
-    " ช่อง"
+    (lang === "th" ? " ช่อง" : " tiles")
   );
 }
-function enterHome() {
+function enterHome(o) {
+  let key = o?.id ?? room?.key ?? Math.floor(p.y) * N + Math.floor(p.x);
   let w = 13 + p.house * 2,
     h = 9 + p.house;
-  room = { w, h, x: w / 2, y: h - 1.7 };
+  room = { key, level: 0, w, h, x: w / 2, y: h - 1.7 };
   shots = [];
   resume();
   note("ช่างไม้รออยู่ด้านขวาบน • ประตูอยู่ด้านล่าง");
 }
 function furniture() {
+  if (room.site) return roomProps();
+  if (room.level) return homeProps();
   let { w, h } = room;
   return [
+    ...homeProps(),
     { x: w / 2, y: h - 0.6, type: "ออกบ้าน" },
     { x: 2, y: 2, type: "นอน" },
     { x: w - 2, y: 2, type: "จ้างช่าง" },
@@ -251,7 +255,11 @@ function roomTarget() {
     .find((a) => dist(room, a) < 1.8);
 }
 function indoorAction() {
-  let a = roomTarget()?.type;
+  if (room.sitting) return getUp();
+  const target = roomTarget();
+  if (room.site) return venueAction(target);
+  if (target?.k) return homeAction(target);
+  let a = target?.type;
   switch (a) {
     case "ออกบ้าน":
       room = null;
@@ -344,6 +352,8 @@ function carpenter(hire = false) {
   );
 }
 function interior() {
+  if (room.site) return renderSite();
+  let scheme = planFor();
   let { w, h } = room;
   cx = Math.round(room.x * T - W / 2);
   cy = Math.round(room.y * T - H / 2);
@@ -362,8 +372,8 @@ function interior() {
     }
     for (let j = 0; j < h * 2; j++) {
       let y = Y(j / 2);
-      box(x, y, 31, 15, rand(i, j) > 0.5 ? "#b86f49" : "#c17d50");
-      box(x, y, 31, 1, "#edac69");
+      box(x, y, 31, 15, finishes[scheme.theme]);
+      box(x, y, 31, 1, timbers[scheme.theme]);
       box(x + 6, y + 7, 14, 1, "#ad6943");
       box(x + 2, y + 3, 1, 2, "#794337");
     }
@@ -419,6 +429,10 @@ function interior() {
     }
   }
   for (let o of furniture()) {
+    if (o.k) {
+      decorArt(o);
+      continue;
+    }
     let x = X(o.x),
       y = Y(o.y);
     if (o.type === "จ้างช่าง") {
@@ -460,5 +474,6 @@ function interior() {
       box(x - 5, y - 20, 10, 4, o.type === "ทำอาหาร" ? "#e6774b" : "#adced6");
     }
   }
+  homeDetails();
   person(X(room.x), Y(room.y), p.hair, "#df3e3a", walking);
 }
