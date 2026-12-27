@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>Aetherfall • 0.0.1</title
+  ><style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      background: #101927;
+      color: #fff5d4;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas,
+    #hud,
+    #shade {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    button,
+    .tag,
+    #stick {
+      background: #112337ed;
+      color: #ffefce;
+      border: 1px solid #72909c;
+      border-radius: 10px;
+      box-shadow:
+        0 3px #101829aa,
+        inset 0 0 0 2px #192f46;
+      font: inherit;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button:active,
+    .gold {
+      background: #ffd385;
+      color: #28223a;
+      border-color: #fff3c8;
+      box-shadow: 0 3px #a1603a;
+    }
+    #top,
+    #right,
+    #actions,
+    #stick,
+    #hint,
+    #toast {
+      position: absolute;
+    }
+    #top {
+      top: 10px;
+      left: 10px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    #right {
+      right: 10px;
+      top: 10px;
+      display: flex;
+      gap: 5px;
+    }
+    #actions {
+      bottom: 14px;
+      right: 14px;
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 9px;
+    }
+    #actions button {
+      min-height: 49px;
+      padding: 8px 13px;
+      border-radius: 24px;
+    }
+    #stick {
+      bottom: 15px;
+      left: 16px;
+      border-radius: 50%;
+      width: 115px;
+      height: 115px;
+      background: #101a3077;
+      border: 2px solid #ffedc588;
+      touch-action: none;
+    }
+    #knob {
+      position: absolute;
+      left: 34px;
+      top: 34px;
+      width: 43px;
+      height: 43px;
+      border: 2px solid #ffeac1;
+      background: #e7c58d99;
+      border-radius: 50%;
+    }
+    #hint,
+    #toast {
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      width: max-content;
+      max-width: 88%;
+      font-size: 13px;
+      padding: 4px 10px;
+    }
+    #hint {
+      bottom: 14px;
+    }
+    #toast {
+      top: 24%;
+      color: #ffe29e;
+    }
+    #shade {
+      background: #07101f85;
+      display: grid;
+      place-items: center;
+    }
+    #panel {
+      touch-action: pan-y;
+      overflow: auto;
+      width: min(530px, 94vw);
+      max-height: 93vh;
+      background: linear-gradient(#193950, #101c31);
+      border: 2px solid #dcb477;
+      border-radius: 16px;
+      box-shadow: 0 12px 60px #040813a8;
+      padding: 16px;
+    }
+    h2,
+    h1,
+    p {
+      margin: 0 0 10px;
+    }
+    h2,
+    b {
+      color: #ffd58a;
+    }
+    h1 {
+      font: bold clamp(24px, 7vw, 43px) Georgia;
+      letter-spacing: 3px;
+      color: #ffe9aa;
+      text-shadow: 0 4px #7f4540;
+    }
+    #panel button {
+      margin: 4px 3px;
+      min-height: 42px;
+    }
+    small {
+      color: #a5e9d6;
+    }
+    #close {
+      float: right;
+      position: sticky;
+      top: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .grid button {
+      font-size: 12px;
+      padding: 5px 0;
+    }
+    #panel.intro {
+      text-align: center;
+      background: #101e31e8;
+      width: min(400px, 92vw);
+    }
+    [hidden],
+    #shade[hidden] {
+      display: none !important;
+    }
+    meter {
+      width: 95%;
+    }
+    @media (max-width: 620px) {
+      #hint {
+        bottom: 145px;
+      }
+      #right {
+        flex-direction: column;
+      }
+      #top {
+        max-width: 72%;
+      }
+    }
+    @media (max-height: 460px) {
+      #top {
+        font-size: 12px;
+        padding: 4px 7px;
+      }
+      #stick {
+        scale: 0.85;
+        transform-origin: bottom left;
+      }
+      #hint {
+        max-width: 40%;
+      }
+    }</style
+  ><canvas id="world"></canvas>
+  <div id="hud" hidden>
+    <div class="tag" id="top"></div>
+    <div id="right">
+      <button onclick="mapPage()">แผนที่</button
+      ><button onclick="journal()">เควส</button
+      ><button onclick="menu()">กระเป๋า</button>
+    </div>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="actions">
+      <button onclick="spell()">เวท</button><button onclick="dash()">หลบ</button
+      ><button class="gold" id="use" onclick="interact()">สำรวจ</button
+      ><button id="hit">ฟัน</button>
+    </div>
+    <div id="hint" class="tag"></div>
+  </div>
+  <div id="shade"><section id="panel"></section></div>
+  <div id="toast" class="tag" hidden></div>
+  <script src="game.js"></script>
+</html>

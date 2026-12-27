@@ -1,1 +1,25 @@
-# Proto
+# Aetherfall • เศษเสียงแห่งระฆัง
+
+![ธารมรกต](scene.png)
+
+[รายละเอียดรุ่น 0.0.1](RELEASE.md) · [APK](release/Aetherfall-0.0.1.apk) · [SHA-256](release/Aetherfall-0.0.1.apk.sha256)
+
+เปิด `assets/index.html` ในเบราว์เซอร์ หรือใช้ APK บน Android ที่มี WebView รุ่นใหม่ ทั้งสองแบบเก็บเซฟคนละที่
+
+## การเดินทาง
+
+- ลากจอยเพื่อเดิน ใช้ปุ่มสีทองโต้ตอบ กดฟันค้างเพื่อโจมตี ใช้เวทเมื่อมี MP อย่างน้อย 20 หลบออกจากวงแดงก่อนศัตรูโจมตี
+- คีย์บอร์ดใช้ WASD, E, Space, Q, Shift, I, M และ Esc
+- หาไม้ แร่ สมุนไพร ออกตกปลา ปลูกข้าว คราฟต์ของ และซื้อขายตามราคาท้องถิ่น ในกระเป๋าเลือกอาวุธ ใช้แต้มทักษะ วางแปลง กองไฟ หรือโคมไฟบนหญ้า
+- ช่วยชาวเมือง 6 คน สำรวจ 8 เขต ชนะผู้พิทักษ์ 4 ตน แล้วแตะเสาหินที่ธารมรกต ผู้พิทักษ์อยู่ทางขวาล่างของทางแยก หีบความทรงจำอยู่ขวาบน ถ้ำอยู่ซ้ายล่าง
+- คู่ชีวิตมอบอาหารทุกวัน บ้านที่อัปเกรดเพิ่มรายได้ ฝนเร่งพืชผลและส่งผลต่อราคาข้าว
+
+## Build and release
+
+The game uses Canvas and JavaScript with a small Java WebView host. No runtime dependencies or network permissions. Use Node 18+ for `node tests/game.cjs`. The simulated tests supply some resources, positions and combat cooldowns and do not test touch input, Android installation or difficulty.
+
+Use a JDK, Android build tools (aapt, d8, zipalign, apksigner), and an Android platform jar. Set `ANDROID_JAR` to its absolute path, `KEYSTORE` to your private signing keystore outside the repository and `SIGN_PASS` to its password. Run `sh build.sh`. The keystore must have a single signing key with the same password. Keep it backed up privately for future upgrades.
+
+The release workflow checks the signed APK, checksum and embedded web assets before publishing on tag `v0.0.1`. It uses the locally signed artifact in `release/` so the signing key never enters GitHub. A manual workflow run on a branch only verifies. For a new version update the manifest, artifact names and workflow tag together.
+
+The first release has one authored campaign, shared town layouts, three starting talents and Thai UI. It does not yet contain the planned large-scale faction simulation, full NPC schedules, procedurally expanding overworld, English translation or hundreds of quests.

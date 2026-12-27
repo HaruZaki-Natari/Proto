@@ -1,0 +1,1684 @@
+"use strict";
+const $ = (id) => document.getElementById(id),
+  cv = $("world"),
+  c = cv.getContext("2d"),
+  T = 32,
+  N = 96,
+  key = "aetherfall.001";
+let previousHud = "",
+  W,
+  H,
+  t = 0,
+  last = 0,
+  p,
+  playing = false,
+  paused = true,
+  keys = {},
+  ax = 0,
+  ay = 0,
+  face = 1,
+  walking = false,
+  held = false,
+  cd = 0,
+  blink = 0,
+  magic = 0,
+  roll = 0,
+  arc = 0,
+  wave = 0,
+  toastTime = 0,
+  fishStart = 0,
+  audio,
+  particles = [];
+const zones =
+  "ยอดมังกร เหมันต์ เกาะเมฆ แดนดารา ป่าไผ่ ธารมรกต นครสุริยัน เนินสนิม อ่าวคราม ป่าเห็ด บึงเงา ทะเลทราย หมู่เกาะ ซากนคร ภูผาเพลิง ห้วงลึก".split(
+    " ",
+  );
+const names =
+  "หลง ยูริ เมฆา ไอริ เร็น มะลิ อรุณ เฟือง ลิน โมก นิล ซาฟี มุก ศิลา อัคนี ราตรี".split(" ");
+const story = [
+  "มังกรตัวสุดท้ายไม่ยอมกินอะไรเลย ข้าจะลองย่างปลาด้วยไฟของมัน",
+  "น้องสาวติดอยู่หลังหิมะถล่ม ข้าต้องทำด้ามพลั่วเพิ่ม",
+  "เรือเหาะของพ่อยังวนอยู่บนฟ้า ช่วยทำสมอให้ข้าที",
+  "ดาวที่หล่นลงบ่อน้ำทำให้คนฝันร้าย ข้าจะต้มยาล้างคำสาป",
+  "ต้นไผ่ออกดอกครั้งแรกในร้อยปี ช่วยข้าหาเสบียงให้คนงาน",
+  "คืนที่ระฆังแตก ทุกคนลืมชื่อคนที่รัก ข้าต้องการยาช่วยให้จำได้อีกครั้ง",
+  "ทหารปิดประตูเมือง ข้าจะทำข้าวกล่องส่งเข้าไปทางคลอง",
+  "หอนาฬิกาหยุดตรงนาทีที่แม่หายไป ข้าจะซ่อมมัน",
+  "ประภาคารดับไปสามคืนแล้ว ข้าต้องต่อบันไดขึ้นไป",
+  "เห็ดร้องเพลงเบาลงทุกวัน ช่วยข้าบำรุงดินที",
+  "ข้าสัญญาว่าจะฝังดาบของพี่ไว้ที่นี่ ขอแร่ทำป้ายให้เขา",
+  "คาราวานสุดท้ายกำลังจะออก ข้าต้องหาเสบียงไปแลกน้ำ",
+  "เต่าทะเลบาดเจ็บอยู่ที่หาด ข้าจะทำยาให้มัน",
+  "ห้องสมุดยังเหลือหนังสืออยู่บ้าง ข้าจะทำชั้นใหม่",
+  "กระดิ่งเตือนภัยละลายไปแล้ว ต้องหล่อใหม่ก่อนภูเขาตื่น",
+  "ข้าคือเงาของคนเฝ้าประตู ขอชิมอาหารของโลกเบื้องบนสักครั้ง",
+];
+const endings = [
+  "เสียงคำรามเงียบลงแล้ว มันหลับอยู่บนตักข้า",
+  "เราได้ยินเสียงเคาะตอบกลับมาจากใต้หิมะ!",
+  "มองขึ้นไปสิ เขากำลังหย่อนเชือกลงมา",
+  "เมื่อคืนเด็กทั้งเมืองฝันถึงทะเล",
+  "ปีหน้าเราจะมีป่าไผ่ใหม่",
+  "ข้าจำได้แล้ว คนตีระฆังคือเจ้าเอง",
+  "พรุ่งนี้ประตูจะเปิดอีกครั้ง",
+  "เข็มแรกที่เดินทำให้ข้าได้ยินเสียงแม่",
+  "เรือลำแรกกลับเข้าฝั่งอย่างปลอดภัย",
+  "ได้ยินไหม ป่าทั้งป่ากำลังฮัมเพลง",
+  "ในที่สุดเขาก็ได้กลับบ้าน",
+  "น้ำถังแรกเป็นของเจ้า",
+  "มันกลับลงทะเลแล้ว ขอบใจนะ",
+  "ข้าพบแผนที่ของเมืองที่สูญหาย",
+  "คราวนี้เราจะอพยพได้ทัน",
+  "แปลกจัง ข้าจำแสงอาทิตย์ได้แล้ว",
+];
+const needs = [3, 0, 1, 2, 4, 2, 3, 1, 0, 4, 1, 4, 2, 0, 1, 3],
+  items = [
+    "ไม้",
+    "แร่",
+    "สมุนไพร",
+    "ปลา",
+    "ข้าว",
+    "เมล็ด",
+    "ผลึก",
+    "ยา",
+    "อาหาร",
+    "ไข่มุก",
+  ];
+const palettes = [
+  "556167 859397 d3c494",
+  "a1c8cf d4edef ffffff",
+  "749c92 a2d6bb e5f7be",
+  "5a5282 9578b1 e6a3d6",
+  "688248 b0bc5b fce29b",
+  "418762 74b65e b0d966",
+  "829052 b4be62 ffe997",
+  "976049 c88c54 f6bd66",
+  "498d7b 71bc88 b9e29c",
+  "476078 638896 84cdac",
+  "38575b 547677 83b18a",
+  "c8844b e9b66b ffe496",
+  "609871 a5cf78 efe99b",
+  "68637d 8b8194 cdbda0",
+  "593846 8c4e50 e78b54",
+  "363450 574778 a26a9c",
+].map((a) => a.split(" ").map((v) => "#" + v));
+const clamp = (x, a, b) => Math.max(a, Math.min(x, b)),
+  rand = (x, y, s = 0) => {
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + s * 1376312589;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  },
+  zone = (x, y) => Math.floor(x / 24) + 4 * Math.floor(y / 24),
+  dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
+  center = (i) => ({
+    x: (i % 4) * 24 + 12.5,
+    y: Math.floor(i / 4) * 24 + 12.5,
+  });
+const objects = [],
+  units = [],
+  tiles = [];
+function populate() {
+  objects.length = units.length = 0;
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let i = zone(x, y),
+        a = x % 24,
+        b = y % 24,
+        r = rand(x, y),
+        path = a === 12 || b === 12,
+        water =
+          !path &&
+          ((a - 5) ** 2 + (b - 7) ** 2 < 14 + rand(x, y, 2) * 5 ||
+            (a === 1 && b < 20)),
+        kind = path ? "path" : water ? "water" : "grass";
+      let obj = (type, sub = 0) =>
+        objects.push({ x: x + 0.5, y: y + 0.5, type, i, sub, id: y * N + x });
+      if (a === 8 && b === 15) obj("ruin");
+      else if (a === 10 && b === 10) obj("house");
+      else if (a === 13 && b === 11) obj("npc");
+      else if (a === 15 && b === 10) obj("portal");
+      else if (a === 9 && b === 13) obj("shop");
+      else if (a >= 13 && a <= 15 && b >= 13 && b <= 14) obj("farm");
+      else if (a === 7 && b === 10) obj("fish");
+      else if (a === 19 && b === 6) obj("chest");
+      else if (
+        kind === "grass" &&
+        (a < 7 || a > 16 || b < 8 || b > 15) &&
+        r < 0.235
+      )
+        obj("resource", r < 0.115 ? 0 : r < 0.176 ? 1 : 2);
+      tiles[y * N + x] = kind;
+    }
+  for (let i = 0; i < 16; i++) {
+    let o = center(i);
+    for (let j = 0; j < 7; j++) {
+      let x = o.x + [6, -7, 5, 8, -3, 1, 7][j],
+        y = o.y + [6, 5, -7, -2, 8, -8, 3][j],
+        hp = j ? 24 + i * 2 : 85 + i * 8;
+      units.push({
+        x,
+        y,
+        sx: x,
+        sy: y,
+        i,
+        j,
+        hp,
+        max: hp,
+        delay: 0,
+        wind: 0,
+        dead: 0,
+      });
+    }
+  }
+}
+function fresh(slot, hair, job) {
+  return {
+    slot,
+    hair,
+    job,
+    ...center(5),
+    hp: 100,
+    mp: 60,
+    gold: 36,
+    level: 1,
+    xp: 0,
+    day: 1,
+    time: 8,
+    inv: [3, 1, 2, 0, 0, 6, 0, 3, 1, 0],
+    quests: {},
+    vis: [5],
+    boss: [],
+    loot: {},
+    crops: {},
+    sword: job === 0 ? 1 : 0,
+    armor: 0,
+    rod: 0,
+    pet: false,
+    house: 0,
+    friend: {},
+    kills: 0,
+    end: 0,
+    sound: true,
+    weather: 0,
+    contract: 0,
+    points: 0,
+    skill: [0, 0, 0],
+    spouse: -1,
+    build: {},
+    book: [],
+    weapon: 0,
+    unlocked: [0],
+    cleared: [],
+    auto: 0,
+  };
+}
+function load(n) {
+  try {
+    return JSON.parse(localStorage.getItem(key + n));
+  } catch {
+    return null;
+  }
+}
+function save(show = false) {
+  try {
+    localStorage.setItem(key + p.slot, JSON.stringify(p));
+    if (show) note("บันทึกช่อง " + p.slot + " แล้ว");
+  } catch {
+    note("บันทึกไม่ได้ • พื้นที่จัดเก็บไม่พร้อม");
+  }
+}
+function note(s) {
+  $("toast").textContent = s;
+  $("toast").hidden = false;
+  toastTime = t + 2.4;
+}
+function beep(f = 520, d = 0.09) {
+  if (!p.sound) return;
+  try {
+    audio ??= new AudioContext();
+    let o = audio.createOscillator(),
+      g = audio.createGain();
+    o.type = "triangle";
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.07, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g);
+    g.connect(audio.destination);
+    o.start();
+    o.stop(audio.currentTime + d);
+  } catch {}
+}
+const btn = (s, fn, g = false) =>
+    `<button ${g ? 'class="gold"' : ""} onclick="${fn}">${s}</button>`,
+  z = () => zone(p.x, p.y),
+  maxhp = () => 100 + p.level * 5 + p.skill[0] * 15,
+  maxmp = () => 60 + p.skill[1] * 10,
+  clock = () => p.day * 24 + p.time;
+function page(title, html, intro = false) {
+  paused = true;
+  fishStart = 0;
+  resetInput();
+  $("shade").hidden = false;
+  $("panel").className = intro ? "intro" : "";
+  $("panel").innerHTML =
+    (intro ? "" : btnClose()) + (title ? `<h2>${title}</h2>` : "") + html;
+  $("panel").scrollTop = 0;
+}
+function btnClose() {
+  return '<button id="close" onclick="resume()">✕</button>';
+}
+function resume() {
+  draw();
+  paused = false;
+  fishStart = 0;
+  $("shade").hidden = true;
+  $("hud").hidden = false;
+  save();
+}
+function titleScreen() {
+  playing = false;
+  $("hud").hidden = true;
+  page(
+    "",
+    `<small>✦　 THE SHATTERED BELL 　✦</small><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง</p>` +
+      [1, 2, 3]
+        .map((n) => {
+          let s = load(n);
+          return btn(
+            s
+              ? `ช่อง ${n} • ${zones[zone(s.x, s.y)]} Lv.${s.level}`
+              : `เริ่มการเดินทาง • ช่อง ${n}`,
+            s ? `start(${n})` : `create(${n},0)`,
+            n === 1,
+          );
+        })
+        .join("<br>") +
+      "<br><br><small>OPEN WORLD　 /　 v0.0.1</small>",
+    true,
+  );
+}
+function create(n, h) {
+  page(
+    "เลือกนักเดินทาง",
+    `<p>สีผม ${["ทอง", "เงิน", "แดง", "ดำ"][h]}</p>` +
+      ["ทอง", "เงิน", "แดง", "ดำ"]
+        .map((a, i) => btn(a, `create(${n},${i})`, i === h))
+        .join("") +
+      "<p>เลือกพรสวรรค์เริ่มต้น</p>" +
+      ["นักดาบ • ดาบ +1", "จอมเวท • เวทแรงขึ้น", "ชาวไร่ • เก็บเกี่ยวเพิ่ม"]
+        .map((a, i) => btn(a, `start(${n},${h},${i})`))
+        .join("") +
+      btn("กลับ", "titleScreen()"),
+    true,
+  );
+}
+function start(n, h, j) {
+  p = h === undefined ? load(n) : fresh(n, h, j);
+  populate();
+  playing = true;
+  cd = magic = blink = arc = wave = roll = 0;
+  particles = [];
+  shots = [];
+  resume();
+  beep();
+  if (h !== undefined)
+    page(
+      "๑ • เสียงที่หายไป",
+      "<p>เมื่อระฆังกลางนครแตก เสียงของผู้คนก็หายไปจากความทรงจำ เหลือเพียงเจ้าที่ได้ยินเสียงสะท้อนจากทั้ง 16 ดินแดน</p><p>มะลิรออยู่ข้างทางด้านขวาบน เดินไปหาเธอแล้วกด <b>คุย</b> หรือออกเดินทางได้ทันที</p><small>ลากจอยซ้ายเพื่อเดิน • กดฟันค้างเพื่อต่อสู้ • เปิดแผนที่เพื่อดูเส้นทาง</small><br>" +
+        btn("ออกเดินทาง", "resume()", true),
+    );
+}
+const finished = () => Object.values(p.quests).filter((v) => v === 2).length;
+function mission() {
+  return p.end
+    ? "ตามหาเรื่องราวที่เหลือ"
+    : !finished()
+      ? "ช่วยชาวเมือง 1 คน"
+      : p.boss.length < 4
+        ? `พิชิตผู้พิทักษ์ ${p.boss.length}/4 ↘`
+        : p.vis.length < 8
+          ? `สำรวจดินแดน ${p.vis.length}/8`
+          : finished() < 6
+            ? `ช่วยชาวเมือง ${finished()}/6`
+            : "กลับไปหาระฆังที่ธารมรกต";
+}
+function journal() {
+  page(
+    "บันทึกการเดินทาง",
+    `<b>${mission()}</b><p>ช่วยชาวเมือง 6 คน สำรวจ 8 เขต และชนะผู้พิทักษ์ 4 ตน จากนั้นใช้เสาหินที่ธารมรกตเพื่อตัดสินชะตาของระฆัง</p><small>ผู้พิทักษ์อยู่ทางตะวันออกเฉียงใต้ของทางแยกทุกเขต • หีบอยู่ทางตะวันออกเฉียงเหนือ</small><p>รับงานล่ารายวัน • กำจัดศัตรู ${Math.min(Math.max(0, p.contract), 5)}/5</p>` +
+      (p.claimed === p.day
+        ? "รับรางวัลแล้ว"
+        : p.contract >= 5
+          ? btn(
+              "รับ 35 เหรียญ",
+              `p.contract=0;p.claimed=p.day;p.gold+=35;journal()`,
+            )
+          : "") +
+      "<hr>" +
+      zones
+        .map(
+          (a, i) =>
+            `<p>${p.quests[i] === 2 ? "✓" : p.quests[i] ? "◆" : "◇"} ${a} • ${names[i]}<br><small>${p.quests[i] === 2 ? endings[i] : p.quests[i] ? items[needs[i]] + " " + p.inv[needs[i]] + "/3" : "ยังไม่ได้รับเควส"}</small></p>`,
+        )
+        .join(""),
+  );
+}
+function talk(i) {
+  let q = p.quests[i],
+    k = needs[i],
+    f = p.friend[i] || 0;
+  page(
+    names[i] + " • " + zones[i],
+    `<p>“${q === 2 ? endings[i] : story[i]}”</p><small>ความสนิท ♥ ${f} ${p.spouse === i ? "• คู่ชีวิต" : ""}</small><br>` +
+      (q === 2
+        ? ""
+        : q
+          ? btn(`ส่ง${items[k]} ${p.inv[k]}/3`, `deliver(${i})`, true)
+          : btn(
+              "รับเควส • " + items[k] + " 3",
+              `p.quests[${i}]=1;talk(${i})`,
+              true,
+            )) +
+      btn("ให้สมุนไพร 1", `gift(${i})`) +
+      (q === 2 && f >= 6 && p.spouse < 0
+        ? btn("ขอแต่งงาน • 100 เหรียญ", `marry(${i})`)
+        : "") +
+      "<p>ไม้และแร่หาได้ตามป่า • ตกปลาที่ท่าน้ำทางซ้าย • ปลูกข้าวที่แปลงทางขวาล่าง</p>",
+  );
+}
+function marry(i) {
+  if (pay(100)) {
+    p.spouse = i;
+    talk(i);
+    note("คู่ชีวิตจะส่งอาหารให้ทุกเช้า");
+  }
+}
+function gift(i) {
+  if (take([[2, 1]])) {
+    p.friend[i] = (p.friend[i] || 0) + 1;
+    talk(i);
+  }
+}
+function deliver(i) {
+  if (p.quests[i] !== 1 || !take([[needs[i], 3]])) return;
+  p.quests[i] = 2;
+  p.gold += 45;
+  p.friend[i] = (p.friend[i] || 0) + 3;
+  xp(30);
+  talk(i);
+  note("เควสสำเร็จ +45 เหรียญ • +30 XP");
+}
+function mapPage() {
+  page(
+    "แผนที่โลก",
+    `<small>◆ อยู่ที่นี่　✓ พิชิตแล้ว　• แตะเขตที่เคยไปเพื่อวาร์ปฟรี</small><div class="grid">` +
+      zones
+        .map((a, i) =>
+          btn(
+            (i === z() ? "◆ " : p.vis.includes(i) ? "" : "◇ ") +
+              a +
+              (p.boss.includes(i) ? " ✓" : ""),
+            `travel(${i})`,
+            i === z(),
+          ),
+        )
+        .join("") +
+      `</div><p>พิกัด ${Math.floor(p.x)}, ${Math.floor(p.y)} • เดินตามถนนทั้งสี่ทิศเพื่อข้ามเขต</p><small>แต่ละทางแยกมีบ้าน ↖ ชาวเมืองและเสาหิน ↗ ร้านค้า ↙ ไร่ ↘ ท่าปลา ← ถ้ำเขาวงกต ↙ และผู้พิทักษ์อยู่เลยไร่ออกไป</small>`,
+  );
+}
+function travel(i) {
+  if (!p.vis.includes(i)) return note("เดินไปสำรวจเขตนี้ก่อน");
+  Object.assign(p, center(i));
+  blink = 2;
+  resume();
+}
+function shrine(i) {
+  if (
+    i !== 5 ||
+    p.end ||
+    p.boss.length < 4 ||
+    p.vis.length < 8 ||
+    finished() < 6
+  )
+    return mapPage();
+  page(
+    "บทสุดท้าย • ผู้ตีระฆัง",
+    `<p>เจ้าคือคนที่ทำลายระฆัง เพื่อให้ผู้คนลืมความสูญเสียจากสงคราม แต่ความทรงจำที่งดงามก็หายไปด้วย เจ้าจะเลือกอะไร?</p>` +
+      ["ตีระฆังคืนความทรงจำ", "หลอมระฆังเป็นเมล็ดพันธุ์", "แบ่งเสียงให้ทุกหมู่บ้าน"]
+        .map((v, j) => btn(v, `finish(${j + 1})`))
+        .join(""),
+  );
+}
+function finish(k) {
+  p.end = k;
+  save();
+  page(
+    "AETHERFALL • " + k,
+    `<p>${["", "เมื่อเสียงแรกดังก้อง มะลิจำชื่อเจ้าได้อีกครั้ง ทุกเมืองจุดโคมรับคนที่เคยลืม • ได้ค่าตอบแทนจากการขายเพิ่ม", "รากไม้สีทองแผ่จากซากระฆังเข้าสู่ไร่นา ไม่มีใครต้องหิวอีก • ผลผลิตเพิ่มสองเท่า", "ไม่มีใครครอบครองความทรงจำได้อีก ผู้พิทักษ์ฝากพลังไว้กับเจ้า • ดาบแรงขึ้น"][k]}</p><p>จบเรื่องหลักแล้ว โลกยังดำเนินต่อไป</p>` +
+      btn("เดินทางต่อ", "resume()", true),
+  );
+}
+function pay(n) {
+  if (p.gold < n) {
+    note("เหรียญไม่พอ");
+    return false;
+  }
+  p.gold -= n;
+  return true;
+}
+function take(list) {
+  if (list.some(([k, n]) => p.inv[k] < n)) {
+    note("วัตถุดิบไม่พอ");
+    return false;
+  }
+  for (let [k, n] of list) p.inv[k] -= n;
+  return true;
+}
+function price(i) {
+  return (
+    [4, 6, 5, 9, 7, 2, 20, 12, 14, 40][i] +
+    ((z() + p.day + i) % 4) +
+    (p.weather === 1 && i === 4 ? 4 : 0)
+  );
+}
+function shop() {
+  page(
+    "ตลาด • " + p.gold + " เหรียญ",
+    "<small>ราคาเปลี่ยนไปตามเมือง วัน และฝน</small><br>" +
+      items
+        .map(
+          (a, i) =>
+            `${a} ×${p.inv[i]} ${btn("ซื้อ " + price(i), `trade(${i},1)`)}${btn("ขาย " + sale(i), `trade(${i},-1)`)}<br>`,
+        )
+        .join("") +
+      (!p.pet ? btn("รับจิ้งจอกช่วยสู้ • 90", `if(pay(90)){p.pet=true;shop()}`) : ""),
+  );
+}
+function sale(i) {
+  return Math.floor(price(i) * (p.end === 1 ? 0.95 : 0.65));
+}
+function trade(i, n) {
+  if (n > 0) {
+    if (!pay(price(i))) return;
+  } else {
+    if (!p.inv[i]) return note("ไม่มีของชิ้นนี้");
+    p.gold += sale(i);
+  }
+  p.inv[i] += n;
+  beep();
+  shop();
+}
+const recipes = [
+  ["ยาฟื้นเลือด ×2", [[2, 2]], 7],
+  [
+    "ปลาย่าง",
+    [
+      [3, 1],
+      [0, 1],
+    ],
+    8,
+  ],
+  ["ข้าวห่อ", [[4, 2]], 8],
+  [
+    "ดาบ",
+    [
+      [0, 2],
+      [1, 3],
+    ],
+    "sword",
+  ],
+  [
+    "เกราะ",
+    [
+      [1, 4],
+      [2, 1],
+    ],
+    "armor",
+  ],
+  [
+    "เบ็ด",
+    [
+      [0, 4],
+      [1, 1],
+    ],
+    "rod",
+  ],
+  [
+    "ต่อเติมบ้าน",
+    [
+      [0, 10],
+      [1, 5],
+    ],
+    "house",
+  ],
+];
+function craft() {
+  page(
+    "โต๊ะช่าง",
+    recipes
+      .map(([name, cost, k], i) =>
+        btn(
+          name +
+            (typeof k === "string" ? ` +${p[k] + 1}` : "") +
+            " • " +
+            cost.map(([a, b]) => items[a] + b).join(" "),
+          `make(${i})`,
+        ),
+      )
+      .join("<br>") +
+      "<p>บ้านเพิ่มรายได้วันละ 8 เหรียญต่อระดับ • เบ็ดเพิ่มจำนวนปลา</p>" +
+      btn("กระเป๋า", "menu()"),
+  );
+}
+function make(i) {
+  let [, cost, k] = recipes[i];
+  if (typeof k === "string" && p[k] >= 8) return note("เต็มระดับแล้ว");
+  if (!take(cost)) return;
+  if (typeof k === "string") p[k]++;
+  else p.inv[k] += k === 7 ? 2 : 1;
+  beep(800);
+  craft();
+  note("สร้างสำเร็จ");
+}
+function consume(i) {
+  if (!take([[i, 1]])) return;
+  p.hp = Math.min(maxhp(), p.hp + (i === 7 ? 55 : 90));
+  if (i === 8) p.mp = maxmp();
+  menu();
+}
+function menu() {
+  page(
+    "นักเดินทาง Lv." + p.level,
+    `<p>HP ${Math.ceil(p.hp)}/${maxhp()} • MP ${Math.floor(p.mp)} • XP ${p.xp}/${p.level * 45}<br>ดาบ +${p.sword}　เกราะ +${p.armor}　เบ็ด +${p.rod}　บ้าน +${p.house}</p><small>${items.map((a, i) => a + " ×" + p.inv[i]).join("　")}</small><br>` +
+      btn("ใช้ยา", "consume(7)") +
+      btn("กินอาหาร", "consume(8)") +
+      btn("คราฟต์", "craft()", true) +
+      btn("ก่อสร้าง", "buildPage()") +
+      btn(weapons[p.weapon], "armory()") +
+      btn("ความทรงจำ", "archive()") +
+      `<p>แต้มทักษะ ${p.points}</p>` +
+      ["พลังชีวิต", "เวทมนตร์", "โจมตี"]
+        .map((a, i) => btn(a + " " + p.skill[i], `train(${i})`))
+        .join("") +
+      `<p>กำจัด ${p.kills} • ผู้พิทักษ์ ${p.boss.length}/16 • พบเขต ${p.vis.length}/16 • หีบ ${p.book.length}/16</p>` +
+      btn("บันทึก", "save(true)") +
+      btn("เสียง " + (p.sound ? "เปิด" : "ปิด"), "p.sound=!p.sound;menu()") +
+      btn("วิธีเล่น", "help()") +
+      btn("หน้าหลัก", "save();titleScreen()"),
+  );
+}
+function help() {
+  page(
+    "วิธีเล่น",
+    "<p>ลากจอยเพื่อเดิน แตะปุ่มสีทองใกล้สิ่งของ ค้างปุ่มฟันเพื่อโจมตีรอบตัว หลบเมื่อเห็นวงแดง เวทใช้ 20 MP และฟื้นเอง</p><p>เดินตามถนนไปเขตใหม่ วาร์ปฟรีผ่านแผนที่เมื่อค้นพบแล้ว หากพ่ายแพ้จะกลับทางแยกและเสียไม่เกิน 8 เหรียญ</p><p>คีย์บอร์ด WASD / ลูกศร • E สำรวจ • Space ฟัน • Q เวท • Shift หลบ • I กระเป๋า • M แผนที่ • Esc ปิด</p><small>เซฟอัตโนมัติทุก 10 วินาทีและเมื่อปิดเมนู</small>",
+  );
+}
+function train(i) {
+  if (!p.points) return note("เลื่อนเลเวลเพื่อรับแต้ม");
+  p.points--;
+  p.skill[i]++;
+  menu();
+}
+function buildPage() {
+  page(
+    "สร้างที่จุดยืน",
+    btn("กองไฟฟื้นเลือด • ไม้ 4", "build(1)") +
+      btn("แปลงข้าว • ไม้ 2", "build(2)") +
+      btn("โคมไฟ • แร่ 2", "build(3)") +
+      btn("รื้อสิ่งปลูกสร้าง", "build(0)"),
+  );
+}
+function build(k) {
+  let x = Math.floor(p.x),
+    y = Math.floor(p.y),
+    id = y * N + x;
+  if (!k) {
+    if (!p.build[id]) return note("ไม่มีสิ่งปลูกสร้าง");
+    delete p.build[id];
+    delete p.crops[id];
+  } else {
+    if (
+      tiles[id] !== "grass" ||
+      objects.some((o) => o.id === id) ||
+      p.build[id]
+    )
+      return note("เลือกพื้นหญ้าว่าง");
+    if (!take([[k === 3 ? 1 : 0, k === 1 ? 4 : 2]])) return;
+    p.build[id] = k;
+  }
+  resume();
+}
+function home() {
+  page(
+    "บ้านพัก",
+    `<p>บ้านระดับ ${p.house} • รายได้ ${p.house * 8} ต่อวัน</p>` +
+      btn(
+        "นอนถึงเช้า ฟื้น HP และ MP",
+        "morning();p.time=7;p.hp=maxhp();p.mp=maxmp();resume()",
+        true,
+      ) +
+      btn("โต๊ะช่าง", "craft()"),
+  );
+}
+function morning() {
+  p.day++;
+  p.weather = Math.floor(rand(p.day, 7) * 3);
+  p.gold += p.house * 8;
+  p.contract = 0;
+  if (p.spouse >= 0) p.inv[8]++;
+  note("รุ่งเช้าวันที่ " + p.day);
+}
+function xp(n) {
+  p.xp += n;
+  while (p.xp >= 45 * p.level) {
+    p.xp -= 45 * p.level;
+    p.level++;
+    p.points++;
+    p.hp = maxhp();
+    note("เลเวล " + p.level + " • ได้แต้มทักษะ!");
+  }
+}
+function fish() {
+  page(
+    "ตกปลา",
+    '<p>กดดึงเบ็ดเมื่อขีดสีขาวอยู่ในแถบสีทอง</p><div style="height:20px;background:linear-gradient(90deg,#376779 38%,#ffbb50 38% 62%,#376779 62%)"><div id="line" style="height:100%;width:4px;background:white"></div></div><br>' +
+      btn("ดึงเบ็ด", "catchFish()", true),
+  );
+  fishStart = t || 0.001;
+}
+const bob = () => 50 + 48 * Math.sin((t - fishStart) * 3.3 - 1.57);
+function catchFish() {
+  let ok = Math.abs(bob() - 50) <= 12;
+  resume();
+  if (ok) {
+    p.inv[3] += 1 + p.rod;
+    xp(8);
+    if (Math.random() < 0.14) {
+      p.inv[9]++;
+      note("ได้ปลาและไข่มุก!");
+    } else note("ปลา +" + (1 + p.rod));
+    beep();
+  } else note("ปลาหลุดไปแล้ว");
+}
+const labels = {
+  resource: "เก็บ",
+  house: "พัก",
+  farm: "ทำไร่",
+  fish: "ตกปลา",
+  npc: "คุย",
+  portal: "เสาหิน",
+  shop: "ซื้อขาย",
+  chest: "เปิดหีบ",
+  fire: "ผิงไฟ",
+  lamp: "โคม",
+  ruin: "สำรวจถ้ำ",
+};
+function active(o) {
+  return !(p.loot[o.id] > clock());
+}
+function built() {
+  return Object.entries(p.build).map(([id, k]) => ({
+    id: +id,
+    x: (id % N) + 0.5,
+    y: Math.floor(id / N) + 0.5,
+    type: ["", "fire", "farm", "lamp"][k],
+  }));
+}
+function nearest() {
+  let target,
+    d = 1.65;
+  for (let o of objects.concat(built())) {
+    if (Math.abs(o.x - p.x) > d || !active(o)) continue;
+    let l = dist(o, p);
+    if (l < d) {
+      d = l;
+      target = o;
+    }
+  }
+  return target;
+}
+function interact() {
+  if (paused) return;
+  let o = nearest();
+  if (!o) return note("เข้าใกล้ต้นไม้ แร่ แปลงผัก หรือชาวเมือง");
+  let { type, id, i, sub } = o;
+  beep(440);
+  switch (type) {
+    case "ruin":
+      return ruins(i);
+    case "npc":
+      return talk(i);
+    case "shop":
+      return shop();
+    case "house":
+      return home();
+    case "fish":
+      return fish();
+    case "portal":
+      return shrine(i);
+    case "fire":
+      p.hp = maxhp();
+      return note("ฟื้นพลังแล้ว");
+    case "lamp":
+      return note("โคมไฟของนักเดินทาง");
+    case "farm":
+      if (!p.crops[id]) {
+        if (!take([[5, 1]])) return;
+        p.crops[id] = clock() + (p.weather === 1 ? 2 : 4);
+        note("หว่านเมล็ดแล้ว");
+      } else if (p.crops[id] > clock())
+        note("รออีก " + Math.ceil(p.crops[id] - clock()) + " ชั่วโมงในเกม");
+      else {
+        delete p.crops[id];
+        p.inv[4] += (p.job === 2 ? 4 : 2) * (p.end === 2 ? 2 : 1);
+        p.inv[5]++;
+        xp(10);
+        note("เก็บข้าวและเมล็ดแล้ว");
+      }
+      break;
+    case "chest":
+      p.loot[id] = 1e10;
+      p.gold += 40;
+      p.inv[6]++;
+      p.book.push(i);
+      note("หีบโบราณ • 40 เหรียญ + ผลึก");
+      xp(20);
+      break;
+    case "resource":
+      p.inv[sub] += 2;
+      p.loot[id] = clock() + 24;
+      xp(3);
+      note(items[sub] + " +2");
+      break;
+  }
+  burst(o, "#ffe080");
+  save();
+}
+function burst(o, color) {
+  for (let j = 0; j < 10; j++)
+    particles.push({
+      x: o.x,
+      y: o.y,
+      vx: Math.random() * 4 - 2,
+      vy: -Math.random() * 4,
+      life: 0.45,
+      color,
+    });
+}
+function alive(e) {
+  return e.dead <= clock() && (e.j || !p.boss.includes(e.i));
+}
+function strike(r, damage, origin = p) {
+  for (let e of units)
+    if (alive(e) && dist(e, origin) < r) {
+      e.hp -= damage;
+      burst(e, "#ffb577");
+      if (e.hp <= 0) {
+        e.hp = e.max;
+        e.dead = clock() + 10;
+        e.x = e.sx;
+        e.y = e.sy;
+        e.wind = 0;
+        p.kills++;
+        if (p.claimed !== p.day) p.contract++;
+        p.gold += e.j ? 6 : 55;
+        xp(e.j ? 12 : 65);
+        if (!e.j) {
+          p.boss.push(e.i);
+          p.inv[6] += 3;
+          note("ชนะผู้พิทักษ์แห่ง" + zones[e.i]);
+          save();
+        } else p.inv[2]++;
+      }
+    }
+}
+function attack() {
+  if (cd > 0 || paused) return;
+  cd = [0.36, 0.52, 0.8, 0.56][p.weapon];
+  if (p.weapon === 3) {
+    let target = units
+      .filter((e) => alive(e) && dist(p, e) < 7)
+      .sort((a, b) => dist(a, p) - dist(b, p))[0];
+    if (target) shoot(p, target, false);
+    beep(355);
+    return;
+  }
+  arc = 0.21;
+  beep(155);
+  strike(
+    [1.85, 2.7, 2.1][p.weapon],
+    [12, 14, 34][p.weapon] +
+      p.sword * 5 +
+      p.skill[2] * 3 +
+      p.level +
+      (p.end === 3 ? 10 : 0) +
+      (p.pet ? 5 : 0),
+  );
+}
+function spell() {
+  if (paused || magic > 0 || p.mp < 20) return;
+  magic = 1.15;
+  wave = 0.46;
+  p.mp -= 20;
+  beep(870, 0.25);
+  strike(4, 29 + p.level * 2 + p.skill[1] * 7 + (p.job === 1 ? 14 : 0));
+}
+function dash() {
+  if (paused || roll > 0) return;
+  roll = 1.2;
+  blink = 0.36;
+  beep(270);
+}
+function resetInput() {
+  ax = ay = 0;
+  keys = {};
+  held = false;
+  $("knob").style.transform = "";
+}
+function update(dt) {
+  projectiles(dt);
+  for (let e of particles) {
+    e.life -= dt;
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.vy += 8 * dt;
+  }
+  particles = particles.filter((e) => e.life > 0);
+  cd -= dt;
+  blink -= dt;
+  magic -= dt;
+  roll -= dt;
+  wave -= dt;
+  arc -= dt;
+  p.time += dt * 0.12;
+  if (p.time >= 24) {
+    p.time = 0;
+    morning();
+  }
+  p.mp = Math.min(maxmp(), p.mp + dt * 4);
+  let dx =
+      ax +
+      (keys.KeyD || keys.ArrowRight ? 1 : 0) -
+      (keys.KeyA || keys.ArrowLeft ? 1 : 0),
+    dy =
+      ay +
+      (keys.KeyS || keys.ArrowDown ? 1 : 0) -
+      (keys.KeyW || keys.ArrowUp ? 1 : 0),
+    l = Math.hypot(dx, dy);
+  walking = l > 0.1;
+  if (dx) face = Math.sign(dx);
+  if (!walking && roll > 1) dx = face;
+  let speed =
+    ((roll > 1
+      ? 13
+      : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water"
+        ? 1.8
+        : 4) *
+      dt) /
+    Math.max(l, 1);
+  p.x = clamp(p.x + dx * speed, 0.4, N - 0.4);
+  p.y = clamp(p.y + dy * speed, 0.4, N - 0.4);
+  if (!p.vis.includes(z())) {
+    p.vis.push(z());
+    xp(22);
+    note("ค้นพบ " + zones[z()]);
+    save();
+  }
+  if (held || keys.Space) attack();
+  for (let e of units) {
+    if (!alive(e) || Math.abs(e.x - p.x) > 10) continue;
+    let d = dist(e, p),
+      r = e.j ? 1.2 : 2.2;
+    e.delay -= dt;
+    if (!e.j && d < 5 && d > 2 && t > (e.fireAt || 0)) {
+      shoot(e, p, true);
+      e.fireAt = t + 2.5;
+    }
+    if (e.wind > 0) {
+      e.wind -= dt;
+      if (e.wind <= 0 && d < r && blink <= 0) {
+        p.hp -= Math.max(2, (e.j ? 9 : 22) + Math.floor(e.i / 3) - 2 * p.armor);
+        blink = 0.48;
+        beep(88);
+        burst(p, "#f67f63");
+        if (p.hp <= 0) {
+          p.gold = Math.max(0, p.gold - 8);
+          p.hp = maxhp();
+          travel(z());
+          note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
+          return;
+        }
+      }
+    } else if (d < r - 0.25 && e.delay <= 0) {
+      e.wind = e.j ? 0.4 : 0.72;
+      e.delay = 1.65;
+    } else if (d < (e.j ? 3.6 : 5) && d > r - 0.3) {
+      let v = (dt * (e.j ? 1.35 : 1.12)) / d;
+      e.x += (p.x - e.x) * v;
+      e.y += (p.y - e.y) * v;
+    } else if (d > 6) {
+      e.x = e.sx;
+      e.y = e.sy;
+    }
+  }
+  let o = nearest();
+  let action = o ? labels[o.type] : "สำรวจ";
+  if ($("use").textContent !== action) $("use").textContent = action;
+  let hint = o
+    ? (o.type === "resource"
+        ? items[o.sub]
+        : o.type === "npc"
+          ? names[o.i]
+          : labels[o.type]) + " • E"
+    : mission();
+  if ($("hint").textContent !== hint) $("hint").textContent = hint;
+  let hudText = `<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b>`;
+  if (hudText !== previousHud) {
+    previousHud = hudText;
+    $("top").innerHTML = hudText;
+  }
+  p.auto += dt;
+  if (p.auto >= 10) {
+    p.auto = 0;
+    save();
+  }
+}
+function controls() {
+  let stick = $("stick"),
+    id;
+  function move(e) {
+    if (e.pointerId !== id) return;
+    let b = stick.getBoundingClientRect(),
+      x = e.clientX - b.x - b.width / 2,
+      y = e.clientY - b.y - b.height / 2,
+      l = Math.max(32, Math.hypot(x, y));
+    ax = x / l;
+    ay = y / l;
+    $("knob").style.transform = `translate(${ax * 34}px,${ay * 34}px)`;
+  }
+  stick.onpointerdown = (e) => {
+    id = e.pointerId;
+    stick.setPointerCapture(id);
+    move(e);
+  };
+  stick.onpointermove = move;
+  stick.onlostpointercapture = () => {
+    id = null;
+    ax = ay = 0;
+    $("knob").style.transform = "";
+  };
+  $("hit").onpointerdown = (e) => {
+    $("hit").setPointerCapture(e.pointerId);
+    held = true;
+    attack();
+  };
+  $("hit").onlostpointercapture = () => (held = false);
+  window.onkeydown = (e) => {
+    if (e.code === "Escape" && playing) {
+      paused ? resume() : menu();
+      return;
+    }
+    if (
+      paused &&
+      fishStart === 0 &&
+      !$("shade").hidden &&
+      $("panel").innerHTML.includes('id="maze"')
+    ) {
+      let v = {
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+      }[e.code];
+      if (v) {
+        e.preventDefault();
+        stepMaze(...v);
+      }
+      return;
+    }
+    if (paused || e.repeat) return;
+    keys[e.code] = true;
+    ({
+      KeyE: interact,
+      KeyQ: spell,
+      KeyM: mapPage,
+      KeyI: menu,
+      ShiftLeft: dash,
+      ShiftRight: dash,
+    })[e.code]?.();
+  };
+  window.onkeyup = (e) => delete keys[e.code];
+  window.onblur = () => {
+    resetInput();
+    if (playing) save();
+  };
+  document.onvisibilitychange = () => {
+    if (document.hidden && playing) {
+      save();
+      if (!paused) menu();
+    }
+  };
+}
+// Pixel art at logical resolution. All world coordinates are measured in tiles.
+let cx, cy;
+const X = (x) => Math.round(x * T - cx),
+  Y = (y) => Math.round(y * T - cy),
+  ink = "#202239";
+function box(x, y, w, h, col) {
+  c.fillStyle = col;
+  c.fillRect(Math.floor(x), Math.floor(y), w, h);
+}
+function oval(x, y, w, h, col) {
+  c.fillStyle = col;
+  c.beginPath();
+  c.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+  c.fill();
+}
+function glow(x, y, r, col) {
+  let a = c.createRadialGradient(x, y, 0, x, y, r);
+  a.addColorStop(0, col);
+  a.addColorStop(1, "transparent");
+  box(x - r, y - r, 2 * r, 2 * r, a);
+}
+function ring(x, y, r, col) {
+  c.lineWidth = 2;
+  c.strokeStyle = col;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.stroke();
+}
+function resize() {
+  let s = clamp(Math.min(innerHeight, innerWidth) / 270, 1, 4);
+  W = cv.width = Math.round(innerWidth / s);
+  H = cv.height = Math.round(innerHeight / s);
+  c.imageSmoothingEnabled = false;
+}
+function tile(x, y) {
+  let a = X(x),
+    b = Y(y),
+    i = zone(x, y),
+    pal = palettes[i],
+    k = tiles[y * N + x],
+    r = rand(x, y),
+    water = k === "water",
+    road = k === "path";
+  box(a, b, T, T, water ? "#318597" : road ? "#d9a86b" : pal[1]);
+  if (water) {
+    box(a, b, T, T, "#246889");
+    for (let j = 0; j < 6; j++) {
+      let f = rand(x, y, j);
+      box(
+        a + Math.floor((f * 31 + t * 4) % 26),
+        b + j * 5,
+        3 + j,
+        1,
+        j % 2 ? "#4faeb5" : "#318298",
+      );
+    }
+    for (let [u, v] of [
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+    ])
+      if (tiles[(y + v) * N + x + u] !== "water") {
+        let m = a + (u === 1 ? 29 : 0),
+          n = b + (v === 1 ? 29 : 0);
+        box(m, n, u ? 3 : 32, v ? 3 : 32, "#92e1cc");
+      }
+    if (r < 0.18) {
+      oval(a + 14, b + 14, 6, 3, "#589957");
+      box(a + 11, b + 10, 4, 3, "#ffb7ad");
+    }
+    return;
+  }
+  if (road) {
+    if (x % 24 !== 12) {
+      box(a, b, 32, 3, "#b78459");
+      box(a, b + 29, 32, 3, "#f1c479");
+    }
+    if (y % 24 !== 12) {
+      box(a, b, 3, 32, "#b78459");
+      box(a + 29, b, 3, 32, "#f1c479");
+    }
+  }
+  for (let j = 0; j < 13; j++) {
+    let u = a + Math.floor(rand(x, y, j) * 29),
+      v = b + Math.floor(rand(y, x, j + 8) * 30);
+    box(
+      u,
+      v,
+      (j % 4) + 1,
+      1 + (j % 2),
+      road ? (j % 2 ? "#c68e59" : "#efc27c") : pal[j % 2 ? 0 : 2],
+    );
+    if (!road && j % 4 === 0) {
+      box(u + 1, v - 2, 1, 2, pal[0]);
+      box(u - 1, v - 1, 1, 1, pal[0]);
+    }
+  }
+  if (!road && r > 0.69)
+    for (let j = 0; j < 3; j++) {
+      let u = a + 7 + j * 6,
+        v = b + 11 + Math.floor(rand(y, x, j) * 11);
+      box(u, v, 1, 4, pal[0]);
+      box(u - 1, v - 1, 3, 2, j === 0 ? "#ffc1b0" : "#fff2be");
+      box(u, v - 2, 1, 3, "#ffe285");
+    }
+}
+function tree(x, y, i, id) {
+  let cols =
+    i === 4
+      ? ["#782f58", "#b94e70", "#ed8091", "#ffb9aa", "#ffe1b9"]
+      : i === 1
+        ? ["#254564", "#507489", "#86b5bc", "#cde9e2", "#ffffef"]
+        : i === 9 || i === 15
+          ? ["#382756", "#644389", "#9960ac", "#d394cb", "#ffc9ce"]
+          : [7, 11, 14].includes(i)
+            ? ["#632c42", "#963940", "#d65b36", "#f5983c", "#ffd463"]
+            : ["#183e44", "#1c5d4b", "#328254", "#69ad46", "#baca54"];
+  box(x - 5, y - 27, 11, 28, "#492e36");
+  box(x - 3, y - 23, 4, 22, "#996043");
+  box(x - 8, y - 3, 16, 3, "#573b37");
+  box(x - 2, y - 15, 2, 9, "#c68c55");
+  x += Math.round(Math.sin(t * 1.5 + id));
+  for (let j = 0; j < 28; j++) {
+    let a = x + Math.round((rand(id, j) - 0.5) * (j < 18 ? 34 : 22)),
+      b = y - 18 - j,
+      w = 5 + Math.floor(rand(j, id) * 7);
+    for (let q = 0; q < 3; q++) {
+      let h = w - q * 2;
+      box(a - h, b - q * 3 - 3, h * 2, 7, cols[q + (j > 14 ? 1 : 0)]);
+      box(a - h + 3, b - q * 3 - 5, h * 2 - 6, 11, cols[q + (j > 14 ? 1 : 0)]);
+    }
+    box(a - 4, b - 10, 4, 2, cols[4]);
+    box(a + 2, b - 8, 2, 2, cols[4]);
+  }
+}
+function house(x, y, i) {
+  let roof = ["#673349", "#a34145", "#d65a3e", "#ff9554"];
+  if (i % 3 === 1) roof = ["#263650", "#276171", "#398e8c", "#60c9a8"];
+  box(x - 34, y - 36, 68, 37, ink);
+  box(x - 32, y - 34, 64, 32, "#f6c082");
+  box(x - 32, y - 34, 64, 9, "#aa5742");
+  for (let j = -30; j <= 30; j += 15) box(x + j - 2, y - 29, 4, 29, "#663948");
+  box(x - 8, y - 22, 16, 22, ink);
+  box(x - 6, y - 20, 12, 20, "#8a4d42");
+  box(x + 3, y - 11, 2, 2, "#ffd37b");
+  for (let m of [-21, 21]) {
+    box(x + m - 7, y - 21, 14, 14, ink);
+    box(x + m - 5, y - 19, 10, 10, "#ffda79");
+    box(x + m - 1, y - 20, 2, 12, "#844334");
+    box(x + m - 6, y - 15, 12, 2, "#844334");
+    box(x + m - 9, y - 7, 18, 3, "#804336");
+  }
+  box(x + 17, y - 63, 10, 23, "#693c44");
+  box(x + 15, y - 64, 14, 5, ink);
+  for (let j = 0; j < 5; j++) {
+    let h = (t * 10 + j * 6) % 30;
+    oval(x + 22 + Math.sin(h / 5) * 3, y - 67 - h, 3 + h / 7, 4, "#fff6d844");
+  }
+  for (let j = 0; j < 7; j++) {
+    let a = x - 41 + j * 3,
+      b = y - 32 - j * 4;
+    box(a, b, 82 - 6 * j, 7, roof[0]);
+    for (let k = 0; k < 10 - j; k++) {
+      box(a + k * 8, b, 7, 5, roof[1 + ((k + j) % 2)]);
+      box(a + k * 8, b, 7, 1, roof[3]);
+    }
+  }
+  box(x - 25, y - 59, 50, 4, roof[3]);
+  box(x - 11, y, 22, 3, "#ac7453");
+}
+const hero = [
+  "    kkkkk   ",
+  "   khhhhfk  ",
+  "  khfffhhhk ",
+  " khfhbhhhbk ",
+  " khhbbbbhbk ",
+  " kbbsssbssk ",
+  "  kskssksk  ",
+  "  kssssssk  ",
+  " krrrrrrrk  ",
+  "krkcttttckr ",
+  "krkctggtckrk",
+  "kksccttccksk",
+  "  kggggggk  ",
+  "  kddkkddk  ",
+  "  kbbkkbbk  ",
+];
+function person(x, y, h, coat, walk = false) {
+  let colors = {
+    k: ink,
+    h: ["#e6984c", "#bdcddd", "#ad4245", "#34334b"][h % 4],
+    f: ["#ffe599", "#f6f9ee", "#ff8962", "#675a72"][h % 4],
+    b: "#553343",
+    s: "#ffce93",
+    r: coat,
+    c: "#294261",
+    t: "#45768a",
+    g: "#f6bb58",
+    d: "#344060",
+  };
+  for (let j = 0; j < 15; j++)
+    for (let k = 0; k < 12; k++) {
+      let v = colors[hero[j][k]];
+      if (v)
+        box(
+          x - 12 + k * 2,
+          y -
+            30 +
+            j * 2 -
+            (walk && j > 12 && Math.sin(t * 14) * (k - 6) > 0 ? 2 : 0),
+          2,
+          2,
+          v,
+        );
+    }
+}
+function renderObject(o) {
+  let x = X(o.x),
+    y = Y(o.y),
+    i = o.i;
+  oval(x, y, 14, 5, "#15323855");
+  switch (o.type) {
+    case "ruin":
+      box(x - 17, y - 23, 34, 24, "#4b495e");
+      box(x - 12, y - 29, 24, 9, "#929498");
+      box(x - 9, y - 18, 18, 19, ink);
+      for (let j = 0; j < 4; j++)
+        box(x - 8 - j, y - 8 + j * 3, 16 + j * 2, 2, "#817d87");
+      break;
+    case "house":
+      house(x, y, i);
+      break;
+    case "resource":
+      if (!o.sub) tree(x, y, i, o.id);
+      else if (o.sub === 1) {
+        for (let j = 0; j < 3; j++) {
+          let u = x - 12 + j * 6,
+            v = y - 8 - (j === 1 ? 7 : 0);
+          box(u, v, 11, y - v, ink);
+          box(u + 1, v + 1, 8, 6, "#7c8496");
+          box(u + 2, v + 1, 4, 3, "#d5e2d4");
+          box(u + 3, v + 5, 2, 3, "#56cace");
+        }
+      } else
+        for (let j = -1; j < 2; j++) {
+          box(x + j * 5, y - 10, 2, 10, "#255249");
+          box(x + j * 5 - 2, y - 12, 6, 5, "#af295b");
+          box(x + j * 5, y - 13, 3, 3, "#ff8a8f");
+        }
+      break;
+    case "npc":
+      person(x, y, i, "#9365ad");
+      if (p.quests[i] !== 2) {
+        let v = y - 45 + Math.sin(t * 3) * 2;
+        box(x - 3, v, 6, 12, ink);
+        box(x - 1, v + 1, 2, 6, "#ffdf57");
+        box(x - 1, v + 8, 2, 2, "#ffdf57");
+      }
+      break;
+    case "shop":
+      box(x - 18, y - 26, 36, 27, ink);
+      box(x - 15, y - 22, 30, 16, "#795047");
+      box(x - 17, y - 9, 34, 8, "#c27a47");
+      for (let j = 0; j < 7; j++) {
+        box(x - 21 + j * 6, y - 33, 6, 11, j % 2 ? "#fff0b9" : "#dd5040");
+        box(x - 19 + j * 5, y - 14, 4, 4, j % 2 ? "#97c54e" : "#ff9263");
+      }
+      break;
+    case "fish":
+      for (let j = 0; j < 6; j++) {
+        box(x - 20, y - 12 + j * 4, 35, 4, "#643d39");
+        box(x - 20, y - 12 + j * 4, 34, 3, "#b7794b");
+      }
+      box(x + 9, y - 23, 3, 22, ink);
+      box(x - 4, y - 24, 19, 11, "#70413b");
+      oval(x + 4, y - 19, 5, 3, "#84dfe9");
+      break;
+    case "farm":
+      box(x - 15, y - 15, 30, 30, "#8b5139");
+      for (let j = -1; j <= 1; j++) {
+        box(x - 13, y + 8 * j, 26, 4, "#b07247");
+        if (p.crops[o.id])
+          for (let k = -1; k <= 1; k++) {
+            box(x + k * 8, y + 8 * j - 5, 2, 7, "#9fca45");
+            box(
+              x + k * 8 - 2,
+              y + 8 * j - 7,
+              5,
+              4,
+              p.crops[o.id] <= clock() ? "#ffe879" : "#65a64b",
+            );
+          }
+      }
+      break;
+    case "chest":
+      box(x - 12, y - 16, 24, 16, ink);
+      box(x - 10, y - 14, 20, 12, "#bb6344");
+      box(x - 11, y - 10, 22, 2, "#ffc452");
+      box(x - 2, y - 11, 4, 6, "#ffe77c");
+      break;
+    default:
+      box(x - 11, y - 5, 22, 6, ink);
+      box(x - 8, y - 9, 16, 5, "#757c98");
+      let a = o.type === "portal" ? "#6bfffa" : "#ffb44e";
+      let h = y - 19 + Math.sin(t * 4) * 2;
+      glow(x, h, 27, a + "aa");
+      for (let j = -9; j <= 9; j++) {
+        let w = 6 - Math.floor(Math.abs(j) * 0.6);
+        box(x - w, h + j, 2 * w, 1, a);
+        box(x - w, h + j, w, 1, "#ffffff80");
+      }
+  }
+}
+function monster(e) {
+  let x = X(e.x),
+    y = Y(e.y),
+    s = e.j ? 1 : 2;
+  if (e.wind > 0) {
+    oval(x, y, s === 1 ? 38 : 70, s === 1 ? 38 : 70, "#ff3c2944");
+    ring(x, y, s === 1 ? 38 : 70, "#ff7962");
+  }
+  oval(x, y, 12 * s, 4 * s, "#15233c66");
+  let b = y - 16 * s + Math.floor(Math.sin(t * 5 + e.x) * 2);
+  let a = ["#a95dce", "#dc5161", "#487fc2"][e.i % 3];
+  box(x - 10 * s, b, 20 * s, y - b, ink);
+  box(x - 7 * s, b - 4 * s, 14 * s, 5 * s, ink);
+  box(x - 8 * s, b + s, 16 * s, y - b - 3 * s, a);
+  box(x - 6 * s, b - 2 * s, 12 * s, 6 * s, a);
+  for (let d of [-1, 1]) {
+    box(x + d * 4 * s - s, b + 4 * s, 2 * s, 4 * s, "#fff7af");
+    if (!e.j) {
+      box(x + d * 14, b - 17, 6, 20, "#ffe391");
+      box(x + d * 17, b - 23, 4, 12, "#ffb65f");
+    }
+  }
+  box(x - 10 * s, b - 8 * s, 20 * s, 3, ink);
+  box(x - 10 * s, b - 8 * s, Math.ceil((e.hp / e.max) * 20 * s), 3, "#ff7860");
+}
+function draw() {
+  cx = Math.round(p.x * T - W / 2);
+  cy = Math.round(p.y * T - H / 2);
+  box(0, 0, W, H, "#194862");
+  for (
+    let y = Math.max(0, Math.floor(cy / T));
+    y < Math.min(N, (cy + H) / T);
+    y++
+  )
+    for (
+      let x = Math.max(0, Math.floor(cx / T));
+      x < Math.min(N, (cx + W) / T);
+      x++
+    )
+      tile(x, y);
+  const near = (o) =>
+    X(o.x) > -50 && Y(o.y) > -25 && X(o.x) < W + 50 && Y(o.y) < H + 110;
+  let list = objects
+    .filter((o) => near(o) && active(o))
+    .concat(
+      built().filter(near),
+      units.filter((e) => near(e) && alive(e)),
+    );
+  list.push(p);
+  list.sort((a, b) => a.y - b.y);
+  let x = X(p.x),
+    y = Y(p.y);
+  for (let o of list) {
+    if (o === p) continue;
+    if (o.type) renderObject(o);
+    else monster(o);
+  }
+  if (p.pet) {
+    let u = x - face * 22,
+      v = y + 10;
+    box(u - 7, v - 9, 14, 9, "#b6432d");
+    box(u - 6, v - 10, 12, 7, "#ff953a");
+    for (let j of [-1, 1]) {
+      box(u + j * 5, v - 14, 3, 5, ink);
+      box(u + j * 3, v - 8, 2, 3, ink);
+    }
+    box(u - 2, v - 4, 5, 3, "#fff2ce");
+  }
+  oval(x, y, 11, 4, "#16214369");
+  if (blink <= 0 || Math.floor(t * 18) % 2)
+    person(
+      x,
+      y + (walking ? Math.round(Math.sin(t * 14)) : 0),
+      p.hair,
+      "#df3e3a",
+      walking,
+    );
+  if (arc > 0) {
+    c.strokeStyle = "#fff7c2";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.arc(x, y - 9, 43, 2 - arc * 23, 6 - arc * 23);
+    c.stroke();
+  }
+  if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
+  for (let s of shots) {
+    oval(X(s.x), Y(s.y) - 8, 4, 4, s.hostile ? "#ff6f45" : "#ffeb8d");
+  }
+  for (let v of particles) box(X(v.x), Y(v.y) - 10, 3, 3, v.color);
+  let dark = clamp((Math.abs(p.time - 12) - 4) / 4, 0, 1);
+  if (dark) {
+    box(0, 0, W, H, `rgba(12,12,55,${dark * 0.57})`);
+    glow(x, y, 90, "#ffcf654d");
+    for (let o of list)
+      if (["lamp", "fire", "house", "shop"].includes(o.type))
+        glow(X(o.x), Y(o.y) - 18, 60, "#ffb64066");
+  }
+  if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
+  for (let j = 0; j < (p.weather === 1 ? 110 : 24); j++) {
+    let u = (j * 101 + t * 9) % W,
+      v = (j * 57 + t * (p.weather === 1 ? 210 : 6)) % H;
+    box(
+      u,
+      v,
+      1,
+      p.weather === 1 ? 7 : 2,
+      p.weather === 1 ? "#c5e6fd99" : "#ffe899cd",
+    );
+  }
+}
+function frame(now) {
+  let dt = Math.min(0.06, (now - last) / 1000);
+  last = now;
+  t += dt;
+  if (!paused) update(dt);
+  if (!paused || !playing) draw();
+  if (fishStart) $("line").style.marginLeft = bob() + "%";
+  if (t > toastTime) $("toast").hidden = true;
+  requestAnimationFrame(frame);
+}
+const lore = [
+  "รอยกรงเล็บบนระฆังเกิดจากมังกรพยายามป้องกันมัน",
+  "จดหมายใต้หิมะลงท้ายด้วยลายมือของเจ้า",
+  "เรือเหาะไม่ได้บรรทุกผู้โดยสาร แต่บรรทุกชื่อที่ถูกลืม",
+  "แสงดาวคือเสียงระฆังที่ยังเดินทางไม่ถึงพื้นดิน",
+  "ในปล้องไผ่มีผมของนักเดินทางผูกด้วยด้ายแดง",
+  "บนรูปถ่ายเก่า มะลิยืนข้างเจ้าที่หอระฆัง",
+  "กษัตริย์สั่งเผาบันทึกสงครามก่อนเมืองแตกเพียงคืนเดียว",
+  "เข็มนาฬิกาทุกเรือนชี้ไปยังธารมรกต",
+  "ใต้ประภาคารมีชื่อคนสูญหายเต็มผนัง",
+  "เห็ดดอกหนึ่งฮัมทำนองที่แม่เคยร้องให้เจ้าฟัง",
+  "เงาในบึงไม่เคยลืมใบหน้าที่มันสะท้อน",
+  "กองทรายกลบเมืองได้ แต่กลบเสียงไม่ได้",
+  "คลื่นลูกที่เจ็ดซัดชิ้นส่วนกระดิ่งขึ้นฝั่งเสมอ",
+  "หนังสือเล่มสุดท้ายมีเพียงคำว่า ให้อภัย",
+  "ระฆังหลอมจากอาวุธทั้งสองฝ่ายเมื่อสงครามยุติ",
+  "ผู้เฝ้าประตูคือความทรงจำสุดท้ายของเจ้า",
+];
+const guardian =
+  "เกล็ดผา เขี้ยวหิมะ วิหคเมฆ เนตรดาว เสือไผ่ หินหยก สุริยา เหล็กกล้า คลื่นคราม ราชันเห็ด รากเงา พายุทราย กระดองมุก ราชาร้าง เพลิงผา ผู้กลืนแสง".split(
+    " ",
+  );
+const weapons = ["ดาบ", "หอก", "ค้อน", "ธนู"];
+let shots = [],
+  maze = [];
+function archive() {
+  page(
+    "เศษความทรงจำ • " + p.book.length + "/16",
+    zones
+      .map(
+        (a, i) =>
+          `<p><b>${a}</b> • ${guardian[i]} ${p.boss.includes(i) ? "✓" : ""}<br><small>${p.book.includes(i) ? lore[i] : "ค้นหาหีบทางตะวันออกเฉียงเหนือ"}</small></p>`,
+      )
+      .join(""),
+  );
+}
+function armory() {
+  page(
+    "เปลี่ยนอาวุธ",
+    `<small>ตีบวกใช้ร่วมกัน • ผลึก ${p.inv[6]}</small><p>ดาบสมดุล หอกแทงไกล ค้อนแรงแต่ช้า ธนูยิงศัตรูใกล้สุดอัตโนมัติ</p>` +
+      weapons
+        .map((a, j) =>
+          btn(
+            a + (p.unlocked.includes(j) ? "" : " • 1 ผลึก"),
+            `equip(${j})`,
+            p.weapon === j,
+          ),
+        )
+        .join(""),
+  );
+}
+function equip(j) {
+  if (!p.unlocked.includes(j)) {
+    if (!take([[6, 1]])) return;
+    p.unlocked.push(j);
+  }
+  p.weapon = j;
+  armory();
+}
+function shoot(from, to, hostile) {
+  let d = dist(from, to) || 1;
+  shots.push({
+    x: from.x,
+    y: from.y,
+    dx: (to.x - from.x) / d,
+    dy: (to.y - from.y) / d,
+    hostile,
+    life: 1.1,
+  });
+}
+function projectiles(dt) {
+  for (let s of shots) {
+    s.life -= dt;
+    let v = s.hostile ? 3 : 8;
+    s.x += s.dx * v * dt;
+    s.y += s.dy * v * dt;
+    if (s.hostile) {
+      if (dist(p, s) < 0.52 && blink <= 0) {
+        p.hp = Math.max(1, p.hp - 9);
+        blink = 0.32;
+        s.life = 0;
+        beep(96);
+      }
+    } else if (units.some((e) => alive(e) && dist(s, e) < 0.55)) {
+      strike(0.65, 13 + p.level + p.sword * 4 + p.skill[2] * 3, s);
+      s.life = 0;
+    }
+  }
+  shots = shots.filter((s) => s.life > 0);
+}
+function newMaze() {
+  let n = 15,
+    seed = p.ruin + 16 * p.floor;
+  maze = Array.from({ length: n }, () => Array(n).fill(1));
+  function carve(x, y) {
+    maze[y][x] = 0;
+    let dirs = [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ],
+      k = Math.floor(rand(x, y, seed) * 4);
+    for (let j = 0; j < 4; j++) {
+      let [a, b] = dirs[(j + k) % 4],
+        u = x + a * 2,
+        v = y + b * 2;
+      if (u > 0 && v > 0 && u < 14 && v < 14 && maze[v][u]) {
+        maze[y + b][x + a] = 0;
+        carve(u, v);
+      }
+    }
+  }
+  carve(1, 1);
+  p.mx = p.my = 1;
+  maze[13][13] = 2;
+  for (let y = 1; y < 14; y++)
+    for (let x = 1; x < 14; x++)
+      if (!maze[y][x] && x + y > 3 && rand(y, x, seed + 17) < 0.11)
+        maze[y][x] = rand(x, y, seed + 6) < 0.5 ? 3 : 4;
+}
+function ruins(i) {
+  if (p.cleared.includes(i)) return note("สำรวจซากปรักหักพังนี้ครบแล้ว");
+  p.ruin = i;
+  p.floor = 1;
+  newMaze();
+  mazePage();
+}
+function mazePage() {
+  page(
+    "เขาวงกต • ชั้น " + p.floor + "/3",
+    `<small>หาประตูสีทอง • แดงเสีย 5 HP • เขียวฟื้น 8 HP • ออกแล้วเริ่มชั้นแรก</small><div style="display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap"><canvas id="maze" width="180" height="180" style="position:static;width:min(180px,64vw);height:auto"></canvas><div style="text-align:center">♥ ${Math.ceil(p.hp)}<br>` +
+      btn("↑", "stepMaze(0,-1)") +
+      "<br>" +
+      btn("←", "stepMaze(-1,0)") +
+      btn("↓", "stepMaze(0,1)") +
+      btn("→", "stepMaze(1,0)") +
+      "</div></div>",
+  );
+  drawMaze();
+}
+function drawMaze() {
+  let m = $("maze").getContext("2d");
+  for (let y = 0; y < 15; y++)
+    for (let x = 0; x < 15; x++) {
+      m.fillStyle = ["#112036", "#48637a", "#ffc457", "#e76a68", "#82c467"][
+        maze[y][x]
+      ];
+      m.fillRect(x * 12, y * 12, 12, 12);
+    }
+  m.fillStyle = "#fff";
+  m.fillRect(p.mx * 12 + 2, p.my * 12 + 2, 8, 8);
+}
+function stepMaze(a, b) {
+  let x = p.mx + a,
+    y = p.my + b,
+    k = maze[y][x];
+  if (k === 1) return;
+  p.mx = x;
+  p.my = y;
+  if (k === 2) {
+    if (p.floor === 3) {
+      p.cleared.push(p.ruin);
+      p.gold += 75;
+      p.inv[6] += 2;
+      xp(45);
+      resume();
+      return note("พิชิตเขาวงกต +75 เหรียญ +2 ผลึก");
+    }
+    p.floor++;
+    newMaze();
+    mazePage();
+  } else if (k >= 3) {
+    p.hp = clamp(p.hp + (k === 3 ? -5 : 8), 1, maxhp());
+    maze[y][x] = 0;
+    mazePage();
+  } else drawMaze();
+}
+
+p = fresh(1, 0, 0);
+populate();
+resize();
+controls();
+window.onresize = () => {
+  resize();
+  draw();
+};
+titleScreen();
+requestAnimationFrame(frame);
