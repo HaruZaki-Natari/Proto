@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
-  /><title>Aetherfall • 0.0.1</title
+  /><title>Aetherfall • 0.0.2</title
   ><style>
     * {
       box-sizing: border-box;
@@ -208,23 +208,17 @@
         max-width: 40%;
       }
     }</style
-  ><canvas id="world"></canvas>
+  ><link rel="stylesheet" href="mobile.css"><canvas id="world"></canvas>
   <div id="hud" hidden>
     <div class="tag" id="top"></div>
-    <div id="right">
-      <button onclick="mapPage()">แผนที่</button
-      ><button onclick="journal()">เควส</button
-      ><button onclick="menu()">กระเป๋า</button>
-    </div>
-    <div id="stick"><div id="knob"></div></div>
-    <div id="actions">
-      <button onclick="spell()">เวท</button><button onclick="dash()">หลบ</button
-      ><button class="gold" id="use" onclick="interact()">สำรวจ</button
-      ><button id="hit">ฟัน</button>
-    </div>
+<button class="move" id="radar" aria-label="แผนที่" onclick="mapPage()"><canvas width="99" height="99" id="mini"></canvas></button>
+<button class="move" id="questBtn" onclick="journal()">เควส</button><button class="move" id="bagBtn" onclick="menu()">กระเป๋า</button>
+<div class="move" id="stick"><div id="knob"></div></div>
+<button class="move" id="magicBtn" onclick="spell()">เวท</button><button class="move" id="rollBtn" onclick="dash()">หลบ</button><button class="move" id="use" onclick="interact()"><span id="context">สำรวจ</span></button><button class="move" id="hit">ฟัน</button>
+<div id="editor" hidden><small>ลากปุ่ม • แตะเลือกขนาด</small><br><button onclick="scaleBtn(-1)">−</button><button onclick="scaleBtn(1)">＋</button><button onclick="defaults()">คืนค่า</button><button class="gold" onclick="endEdit()">เสร็จ</button></div>
     <div id="hint" class="tag"></div>
   </div>
   <div id="shade"><section id="panel"></section></div>
   <div id="toast" class="tag" hidden></div>
-  <script src="game.js"></script>
+  <div id="subtitle" hidden></div><button hidden id="skip" onclick="stopFilm()">ข้าม ▸</button><script src="mobile.js"></script><script src="game.js"></script>
 </html>

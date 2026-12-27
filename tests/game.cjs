@@ -19,8 +19,10 @@ global.window = global;
 global.innerWidth = 960;
 global.innerHeight = 540;
 global.requestAnimationFrame = noop;
+vm.runInThisContext(fs.readFileSync("assets/mobile.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/game.js", "utf8"));
 start(1, 0, 0);
+stopFilm();
 resume();
 assert.equal(z(), 5);
 assert.equal(nearest().type, "npc");
@@ -113,6 +115,7 @@ for (let j = 1; j <= 3; j++) {
   assert.equal(load(1).end, j);
 }
 start(2, 2, 1);
+stopFilm();
 assert.equal(p.boss.length, 0);
 start(1);
 assert.equal(p.boss.length, 16);
@@ -121,4 +124,68 @@ assert.equal(p.end, 3);
 assert.equal(load(3), null);
 console.log(
   "PASS: harvesting, fishing, trade, crafting, weapons, 16 quests, 16 bosses, 48 maze floors, 3 endings, save isolation",
+);
+assert.equal(N, 384);
+assert.equal(camps.length, 64);
+let old = migrate({
+  x: 36.5,
+  y: 36.5,
+  build: { [36 * 96 + 36]: 1 },
+  loot: {},
+  crops: {},
+});
+assert.equal(old.x, center(5).x);
+assert.equal(old.build[144 * 384 + 144], 1);
+assert.equal(migrate(old).x, 144.5);
+reach("house");
+assert.equal(room.w, 13);
+p.inv[0] = 20;
+p.inv[1] = 20;
+p.gold = 100;
+carpenter(true);
+assert.equal(room.w, 15);
+assert.equal(p.gold, 65);
+storagePage();
+transfer(0, 1);
+assert.equal(p.chest[0], 1);
+resume();
+indoorAction();
+assert.equal(room, null);
+mapPage();
+resume();
+for (let [w, h] of [
+  [296, 619],
+  [360, 760],
+  [780, 320],
+  [890, 380],
+  [640, 280],
+  [950, 425],
+  [1080, 510],
+]) {
+  els.hud.clientWidth = w;
+  els.hud.clientHeight = h;
+  arrange();
+  let rects = [];
+  for (let id of pads) {
+    let s = els[id].style,
+      x = parseFloat(s.left),
+      y = parseFloat(s.top),
+      d = parseFloat(s.width);
+    assert.ok(x >= 0 && y >= 0 && x + d <= w + 0.01 && y + d <= h + 0.01);
+    for (let [a, b, r] of rects)
+      assert.ok(
+        x + d <= a || a + r <= x || y + d <= b || b + r <= y,
+        id + " " + w,
+      );
+    rects.push([x, y, d]);
+  }
+}
+playFilm();
+for (let j of [1, 4.95, 6, 10, 13.2]) {
+  t = film.at + j;
+  cinema();
+}
+assert.equal(film, null);
+console.log(
+  "PASS: migration, camps, home upgrades, storage, 7 mobile layouts, opening",
 );

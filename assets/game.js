@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id),
   cv = $("world"),
   c = cv.getContext("2d"),
   T = 32,
-  N = 96,
+  N = 384,
   key = "aetherfall.001";
 let previousHud = "",
   W,
@@ -108,32 +108,61 @@ const clamp = (x, a, b) => Math.max(a, Math.min(x, b)),
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   },
-  zone = (x, y) => Math.floor(x / 24) + 4 * Math.floor(y / 24),
+  zone = (x, y) => Math.floor(x / 96) + 4 * Math.floor(y / 96),
   dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   center = (i) => ({
-    x: (i % 4) * 24 + 12.5,
-    y: Math.floor(i / 4) * 24 + 12.5,
+    x: (i % 4) * 96 + 48.5,
+    y: Math.floor(i / 4) * 96 + 48.5,
   });
 const objects = [],
   units = [],
   tiles = [];
 function populate() {
-  objects.length = units.length = 0;
+  if (tiles.length) {
+    for (let e of units)
+      Object.assign(e, {
+        x: e.sx,
+        y: e.sy,
+        hp: e.max,
+        dead: 0,
+        delay: 0,
+        wind: 0,
+        fireAt: 0,
+      });
+    return;
+  }
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       let i = zone(x, y),
-        a = x % 24,
-        b = y % 24,
+        a = (x % 96) - 36,
+        b = (y % 96) - 36,
         r = rand(x, y),
         path = a === 12 || b === 12,
         water =
           !path &&
           ((a - 5) ** 2 + (b - 7) ** 2 < 14 + rand(x, y, 2) * 5 ||
-            (a === 1 && b < 20)),
+            (a === 1 && b >= 0 && b < 20) ||
+            ((a < 0 || b < 0 || a > 23 || b > 23) &&
+              (Math.abs(a + 12 + 9 * Math.sin((y + i) / 9)) < 1.8 ||
+                Math.hypot(a - 36, b - 35) < 5 + (i % 6) ||
+                Math.sin(x * 0.13) + Math.cos(y * 0.19 + i) > 1.72))),
         kind = path ? "path" : water ? "water" : "grass";
       let obj = (type, sub = 0) =>
-        objects.push({ x: x + 0.5, y: y + 0.5, type, i, sub, id: y * N + x });
-      if (a === 8 && b === 15) obj("ruin");
+        objects.push(
+          (cells[y * N + x] = {
+            x: x + 0.5,
+            y: y + 0.5,
+            type,
+            i,
+            sub,
+            id: y * N + x,
+          }),
+        );
+      if ((a === -17 || a === 41) && (b === -17 || b === 41)) {
+        kind = "grass";
+        obj("camp");
+        camps.push(cells[y * N + x]);
+      } else if (a === 8 && b === 15) obj("ruin");
       else if (a === 10 && b === 10) obj("house");
       else if (a === 13 && b === 11) obj("npc");
       else if (a === 15 && b === 10) obj("portal");
@@ -144,11 +173,34 @@ function populate() {
       else if (
         kind === "grass" &&
         (a < 7 || a > 16 || b < 8 || b > 15) &&
-        r < 0.235
+        r <
+          (a >= 0 && b >= 0 && a < 24 && b < 24
+            ? 0.235
+            : 0.14 + 0.08 * Math.sin(x / 5 + i))
       )
         obj("resource", r < 0.115 ? 0 : r < 0.176 ? 1 : 2);
       tiles[y * N + x] = kind;
     }
+  for (let a of camps) {
+    for (let j = 1; j <= 3; j++) {
+      let x = a.x + Math.round(rand(a.id, j) * 16) - 8,
+        y = a.y + 6 + j * 2,
+        hp = 25 + a.i * 2;
+      units.push({
+        x,
+        y,
+        sx: x,
+        sy: y,
+        i: a.i,
+        j,
+        hp,
+        max: hp,
+        delay: 0,
+        wind: 0,
+        dead: 0,
+      });
+    }
+  }
   for (let i = 0; i < 16; i++) {
     let o = center(i);
     for (let j = 0; j < 7; j++) {
@@ -174,6 +226,7 @@ function populate() {
 function fresh(slot, hair, job) {
   return {
     slot,
+    version: 2,
     hair,
     job,
     ...center(5),
@@ -214,7 +267,7 @@ function fresh(slot, hair, job) {
 }
 function load(n) {
   try {
-    return JSON.parse(localStorage.getItem(key + n));
+    return migrate(JSON.parse(localStorage.getItem(key + n)));
   } catch {
     return null;
   }
@@ -273,9 +326,11 @@ function resume() {
   fishStart = 0;
   $("shade").hidden = true;
   $("hud").hidden = false;
+  arrange();
   save();
 }
 function titleScreen() {
+  room = null;
   playing = false;
   $("hud").hidden = true;
   page(
@@ -293,7 +348,7 @@ function titleScreen() {
           );
         })
         .join("<br>") +
-      "<br><br><small>OPEN WORLD　 /　 v0.0.1</small>",
+      "<br><br><small>OPEN WORLD　 /　 v0.0.2</small>",
     true,
   );
 }
@@ -321,12 +376,14 @@ function start(n, h, j) {
   shots = [];
   resume();
   beep();
-  if (h !== undefined)
-    page(
-      "๑ • เสียงที่หายไป",
-      "<p>เมื่อระฆังกลางนครแตก เสียงของผู้คนก็หายไปจากความทรงจำ เหลือเพียงเจ้าที่ได้ยินเสียงสะท้อนจากทั้ง 16 ดินแดน</p><p>มะลิรออยู่ข้างทางด้านขวาบน เดินไปหาเธอแล้วกด <b>คุย</b> หรือออกเดินทางได้ทันที</p><small>ลากจอยซ้ายเพื่อเดิน • กดฟันค้างเพื่อต่อสู้ • เปิดแผนที่เพื่อดูเส้นทาง</small><br>" +
-        btn("ออกเดินทาง", "resume()", true),
-    );
+  if (h !== undefined) playFilm(true);
+}
+function prologue() {
+  page(
+    "๑ • เสียงที่หายไป",
+    "<p>เมื่อระฆังกลางนครแตก เสียงของผู้คนก็หายไปจากความทรงจำ เหลือเพียงเจ้าที่ได้ยินเสียงสะท้อนจากทั้ง 16 ดินแดน</p><p>มะลิรออยู่ข้างทางด้านขวาบน เดินไปหาเธอแล้วกด <b>คุย</b> หรือออกเดินทางได้ทันที</p><small>ลากจอยซ้ายเพื่อเดิน • กดฟันค้างเพื่อต่อสู้ • เปิดแผนที่เพื่อดูเส้นทาง</small><br>" +
+      btn("ออกเดินทาง", "resume()", true),
+  );
 }
 const finished = () => Object.values(p.quests).filter((v) => v === 2).length;
 function mission() {
@@ -411,7 +468,7 @@ function deliver(i) {
 function mapPage() {
   page(
     "แผนที่โลก",
-    `<small>◆ อยู่ที่นี่　✓ พิชิตแล้ว　• แตะเขตที่เคยไปเพื่อวาร์ปฟรี</small><div class="grid">` +
+    `<canvas id="atlas" width="384" height="384" onclick="pinMap(event)"></canvas><small>แตะแผนที่เพื่อปักหมุด • ขาว ตัวคุณ • ส้ม ค่าย • ชมพู หมุด</small><br>${p.pin ? btn("ล้างหมุด", "p.pin=null;resume()") : ""}<small>◆ อยู่ที่นี่　✓ พิชิตแล้ว　• แตะเขตที่เคยไปเพื่อวาร์ปฟรี</small><div class="grid">` +
       zones
         .map((a, i) =>
           btn(
@@ -425,9 +482,11 @@ function mapPage() {
         .join("") +
       `</div><p>พิกัด ${Math.floor(p.x)}, ${Math.floor(p.y)} • เดินตามถนนทั้งสี่ทิศเพื่อข้ามเขต</p><small>แต่ละทางแยกมีบ้าน ↖ ชาวเมืองและเสาหิน ↗ ร้านค้า ↙ ไร่ ↘ ท่าปลา ← ถ้ำเขาวงกต ↙ และผู้พิทักษ์อยู่เลยไร่ออกไป</small>`,
   );
+  radar(true);
 }
 function travel(i) {
   if (!p.vis.includes(i)) return note("เดินไปสำรวจเขตนี้ก่อน");
+  room = null;
   Object.assign(p, center(i));
   blink = 2;
   resume();
@@ -543,14 +602,6 @@ const recipes = [
     ],
     "rod",
   ],
-  [
-    "ต่อเติมบ้าน",
-    [
-      [0, 10],
-      [1, 5],
-    ],
-    "house",
-  ],
 ];
 function craft() {
   page(
@@ -593,7 +644,11 @@ function menu() {
       btn("ใช้ยา", "consume(7)") +
       btn("กินอาหาร", "consume(8)") +
       btn("คราฟต์", "craft()", true) +
-      btn("ก่อสร้าง", "buildPage()") +
+      (room
+        ? btn("ออกบ้าน", "room=null;resume()")
+        : btn("ก่อสร้าง", "buildPage()")) +
+      btn("จัดปุ่ม", "editButtons()", true) +
+      btn("ดูฉากเปิด", "playFilm()") +
       btn(weapons[p.weapon], "armory()") +
       btn("ความทรงจำ", "archive()") +
       `<p>แต้มทักษะ ${p.points}</p>` +
@@ -702,7 +757,8 @@ function catchFish() {
 }
 const labels = {
   resource: "เก็บ",
-  house: "พัก",
+  house: "เข้าบ้าน",
+  camp: "ค่าย",
   farm: "ทำไร่",
   fish: "ตกปลา",
   npc: "คุย",
@@ -727,7 +783,7 @@ function built() {
 function nearest() {
   let target,
     d = 1.65;
-  for (let o of objects.concat(built())) {
+  for (let o of localObjects(2).concat(built())) {
     if (Math.abs(o.x - p.x) > d || !active(o)) continue;
     let l = dist(o, p);
     if (l < d) {
@@ -739,6 +795,7 @@ function nearest() {
 }
 function interact() {
   if (paused) return;
+  if (room) return indoorAction();
   let o = nearest();
   if (!o) return note("เข้าใกล้ต้นไม้ แร่ แปลงผัก หรือชาวเมือง");
   let { type, id, i, sub } = o;
@@ -751,7 +808,19 @@ function interact() {
     case "shop":
       return shop();
     case "house":
-      return home();
+      return enterHome();
+    case "camp":
+      p.hp = maxhp();
+      p.mp = maxmp();
+      p.camps ??= [];
+      if (!p.camps.includes(id)) {
+        p.camps.push(id);
+        p.gold += 25;
+        xp(20);
+        note("ค้นพบค่าย " + p.camps.length + "/64 • +25 เหรียญ");
+      } else note("พักฟื้นที่ค่าย");
+      save();
+      return;
     case "fish":
       return fish();
     case "portal":
@@ -833,6 +902,7 @@ function strike(r, damage, origin = p) {
     }
 }
 function attack() {
+  if (room) return;
   if (cd > 0 || paused) return;
   cd = [0.36, 0.52, 0.8, 0.56][p.weapon];
   if (p.weapon === 3) {
@@ -856,6 +926,7 @@ function attack() {
   );
 }
 function spell() {
+  if (room) return;
   if (paused || magic > 0 || p.mp < 20) return;
   magic = 1.15;
   wave = 0.46;
@@ -864,6 +935,7 @@ function spell() {
   strike(4, 29 + p.level * 2 + p.skill[1] * 7 + (p.job === 1 ? 14 : 0));
 }
 function dash() {
+  if (room) return;
   if (paused || roll > 0) return;
   roll = 1.2;
   blink = 0.36;
@@ -913,66 +985,80 @@ function update(dt) {
       ? 13
       : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water"
         ? 1.8
-        : 4) *
+        : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "path" && !room
+          ? 7
+          : 4) *
       dt) /
     Math.max(l, 1);
-  p.x = clamp(p.x + dx * speed, 0.4, N - 0.4);
-  p.y = clamp(p.y + dy * speed, 0.4, N - 0.4);
-  if (!p.vis.includes(z())) {
-    p.vis.push(z());
-    xp(22);
-    note("ค้นพบ " + zones[z()]);
-    save();
-  }
-  if (held || keys.Space) attack();
-  for (let e of units) {
-    if (!alive(e) || Math.abs(e.x - p.x) > 10) continue;
-    let d = dist(e, p),
-      r = e.j ? 1.2 : 2.2;
-    e.delay -= dt;
-    if (!e.j && d < 5 && d > 2 && t > (e.fireAt || 0)) {
-      shoot(e, p, true);
-      e.fireAt = t + 2.5;
+  if (room) {
+    room.x = clamp(room.x + dx * speed, 0.45, room.w - 0.45);
+    room.y = clamp(room.y + dy * speed, 0.55, room.h - 0.45);
+  } else {
+    p.x = clamp(p.x + dx * speed, 0.4, N - 0.4);
+    p.y = clamp(p.y + dy * speed, 0.4, N - 0.4);
+    if (!p.vis.includes(z())) {
+      p.vis.push(z());
+      xp(22);
+      note("ค้นพบ " + zones[z()]);
+      save();
     }
-    if (e.wind > 0) {
-      e.wind -= dt;
-      if (e.wind <= 0 && d < r && blink <= 0) {
-        p.hp -= Math.max(2, (e.j ? 9 : 22) + Math.floor(e.i / 3) - 2 * p.armor);
-        blink = 0.48;
-        beep(88);
-        burst(p, "#f67f63");
-        if (p.hp <= 0) {
-          p.gold = Math.max(0, p.gold - 8);
-          p.hp = maxhp();
-          travel(z());
-          note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
-          return;
-        }
+    if (held || keys.Space) attack();
+    for (let e of units) {
+      if (!alive(e) || Math.abs(e.x - p.x) > 10) continue;
+      let d = dist(e, p),
+        r = e.j ? 1.2 : 2.2;
+      e.delay -= dt;
+      if (!e.j && d < 5 && d > 2 && t > (e.fireAt || 0)) {
+        shoot(e, p, true);
+        e.fireAt = t + 2.5;
       }
-    } else if (d < r - 0.25 && e.delay <= 0) {
-      e.wind = e.j ? 0.4 : 0.72;
-      e.delay = 1.65;
-    } else if (d < (e.j ? 3.6 : 5) && d > r - 0.3) {
-      let v = (dt * (e.j ? 1.35 : 1.12)) / d;
-      e.x += (p.x - e.x) * v;
-      e.y += (p.y - e.y) * v;
-    } else if (d > 6) {
-      e.x = e.sx;
-      e.y = e.sy;
+      if (e.wind > 0) {
+        e.wind -= dt;
+        if (e.wind <= 0 && d < r && blink <= 0) {
+          p.hp -= Math.max(
+            2,
+            (e.j ? 9 : 22) + Math.floor(e.i / 3) - 2 * p.armor,
+          );
+          blink = 0.48;
+          beep(88);
+          burst(p, "#f67f63");
+          if (p.hp <= 0) {
+            p.gold = Math.max(0, p.gold - 8);
+            p.hp = maxhp();
+            travel(z());
+            note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
+            return;
+          }
+        }
+      } else if (d < r - 0.25 && e.delay <= 0) {
+        e.wind = e.j ? 0.4 : 0.72;
+        e.delay = 1.65;
+      } else if (d < (e.j ? 3.6 : 5) && d > r - 0.3) {
+        let v = (dt * (e.j ? 1.35 : 1.12)) / d;
+        e.x += (p.x - e.x) * v;
+        e.y += (p.y - e.y) * v;
+      } else if (d > 6) {
+        e.x = e.sx;
+        e.y = e.sy;
+      }
     }
   }
-  let o = nearest();
+  radar();
+  let o = room ? null : nearest();
   let action = o ? labels[o.type] : "สำรวจ";
-  if ($("use").textContent !== action) $("use").textContent = action;
+  if (room) action = roomTarget()?.type || "สำรวจ";
+  if ($("context").textContent !== action) $("context").textContent = action;
   let hint = o
     ? (o.type === "resource"
         ? items[o.sub]
         : o.type === "npc"
           ? names[o.i]
-          : labels[o.type]) + " • E"
-    : mission();
+          : labels[o.type]) + ""
+    : room
+      ? "บ้าน Lv." + p.house + " • ช่าง ↗ ประตู ↓"
+      : direction();
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
-  let hudText = `<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b>`;
+  let hudText = `<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
   if (hudText !== previousHud) {
     previousHud = hudText;
     $("top").innerHTML = hudText;
@@ -991,10 +1077,11 @@ function controls() {
     let b = stick.getBoundingClientRect(),
       x = e.clientX - b.x - b.width / 2,
       y = e.clientY - b.y - b.height / 2,
-      l = Math.max(32, Math.hypot(x, y));
+      l = Math.max(b.width * 0.28, Math.hypot(x, y));
     ax = x / l;
     ay = y / l;
-    $("knob").style.transform = `translate(${ax * 34}px,${ay * 34}px)`;
+    $("knob").style.transform =
+      `translate(${ax * b.width * 0.28}px,${ay * b.width * 0.28}px)`;
   }
   stick.onpointerdown = (e) => {
     id = e.pointerId;
@@ -1015,7 +1102,7 @@ function controls() {
   $("hit").onlostpointercapture = () => (held = false);
   window.onkeydown = (e) => {
     if (e.code === "Escape" && playing) {
-      paused ? resume() : menu();
+      gameBack();
       return;
     }
     if (
@@ -1133,11 +1220,11 @@ function tile(x, y) {
     return;
   }
   if (road) {
-    if (x % 24 !== 12) {
+    if (x % 96 !== 48) {
       box(a, b, 32, 3, "#b78459");
       box(a, b + 29, 32, 3, "#f1c479");
     }
-    if (y % 24 !== 12) {
+    if (y % 96 !== 48) {
       box(a, b, 3, 32, "#b78459");
       box(a + 29, b, 3, 32, "#f1c479");
     }
@@ -1282,6 +1369,15 @@ function renderObject(o) {
     i = o.i;
   oval(x, y, 14, 5, "#15323855");
   switch (o.type) {
+    case "camp":
+      box(x - 22, y - 4, 44, 5, ink);
+      for (let j = 0; j < 28; j++) {
+        box(x - j * 0.7, y - 30 + j, 1 + Math.floor(j * 1.4), 1, "#de8250");
+        box(x - j * 0.24, y - 30 + j, 1 + Math.floor(j * 0.48), 1, ink);
+      }
+      box(x, y - 42, 2, 13, ink);
+      box(x + 2, y - 42, 13, 7, "#ffe596");
+      break;
     case "ruin":
       box(x - 17, y - 23, 34, 24, "#4b495e");
       box(x - 12, y - 29, 24, 9, "#929498");
@@ -1399,6 +1495,7 @@ function monster(e) {
   box(x - 10 * s, b - 8 * s, Math.ceil((e.hp / e.max) * 20 * s), 3, "#ff7860");
 }
 function draw() {
+  if (room) return interior();
   cx = Math.round(p.x * T - W / 2);
   cy = Math.round(p.y * T - H / 2);
   box(0, 0, W, H, "#194862");
@@ -1415,7 +1512,7 @@ function draw() {
       tile(x, y);
   const near = (o) =>
     X(o.x) > -50 && Y(o.y) > -25 && X(o.x) < W + 50 && Y(o.y) < H + 110;
-  let list = objects
+  let list = localObjects(Math.ceil(Math.max(W, H) / 64) + 5)
     .filter((o) => near(o) && active(o))
     .concat(
       built().filter(near),
@@ -1488,7 +1585,8 @@ function frame(now) {
   last = now;
   t += dt;
   if (!paused) update(dt);
-  if (!paused || !playing) draw();
+  if (film) cinema();
+  else if (!paused || !playing) draw();
   if (fishStart) $("line").style.marginLeft = bob() + "%";
   if (t > toastTime) $("toast").hidden = true;
   requestAnimationFrame(frame);
@@ -1676,6 +1774,7 @@ p = fresh(1, 0, 0);
 populate();
 resize();
 controls();
+mobile();
 window.onresize = () => {
   resize();
   draw();
