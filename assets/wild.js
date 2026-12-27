@@ -11,40 +11,57 @@ const species = [
   "กวางมรกต",
   "ม้าเงา",
   "จิ้งจอกจันทร์",
+  "เสือเพลิง",
+  "เสือดาวหิมะ",
+  "หมีน้ำผึ้ง",
+  "แกะเขาทอง",
+  "มังกรเพลิง",
+  "ยูนิคอร์น",
+  "นกเค้าเพลิง",
+  "แบดเจอร์",
+  "อัลปากา",
+  "มังกรเหมันต์",
+  "ลูกหมีดาว",
+  "มังกรคราส",
 ];
-const mounts = [1, 2, 4, 5, 7, 9, 10],
-  petCost = [22, 98, 76, 90, 110, 140, 40, 290, 65, 166, 180, 118];
+const mounts = [1, 2, 4, 5, 7, 9, 10, 12, 13, 14, 15, 16, 17, 20, 21, 23],
+  petCost = [
+    22, 98, 76, 90, 110, 140, 40, 290, 65, 166, 180, 118, 196, 212, 174, 130,
+    350, 310, 79, 45, 158, 376, 64, 410,
+  ];
 const habitats = [
-  [1, 4, 5, 3, 0],
-  [0, 5, 8, 9, 11],
-  [7, 1, 8, 10, 11],
-  [2, 4, 6, 3, 1],
-  [6, 2, 0, 8, 9],
-  [5, 7, 10, 9, 3],
+  [1, 4, 5, 3, 0, 19, 20, 15],
+  [0, 5, 8, 9, 11, 13, 21, 22],
+  [7, 1, 8, 10, 11, 17, 18, 23],
+  [2, 4, 6, 3, 1, 12, 14, 22],
+  [6, 2, 0, 8, 9, 14, 19, 20],
+  [5, 7, 10, 9, 3, 16, 18, 12],
 ];
 const fauna = (i) => habitats[[1, 25].includes(i) ? 1 : i === 5 ? 0 : i % 6];
-function petIcon(i) {
-  return (
-    '<i class="petIcon" style="background-position:0 ' +
-    (i / 11) * 100 +
-    '%"></i>'
-  );
-}
-function spritePet(k, x, y, moving = true, flip = false, big = false) {
-  const a = $("pets");
-  if (!a.naturalWidth && !a.width) return;
-  const frame = moving ? Math.floor(t * 7) % 4 : 0;
-  let w = big ? 60 : 40;
-  c.save();
-  c.translate(Math.round(x), Math.round(y));
-  if (flip) c.scale(-1, 1);
-  c.drawImage(a, frame * 40, k * 36, 40, 36, -w / 2, 2 - w * 0.9, w, w * 0.9);
-  c.restore();
-}
 function wildSprite(e, x, y) {
   let sleep = e.nap > t;
-  oval(x, y, 14, 4, "#12224050");
-  spritePet(e.kind, x, y + (sleep ? 4 : 0), !sleep, e.x > p.x);
+  oval(x, y, petSizes[e.kind] * 0.27, 5, "#12224050");
+  spritePet(
+    e.kind,
+    x,
+    y + (sleep ? 4 : 0),
+    !sleep && e.moving,
+    e.left ?? e.x > p.x,
+    false,
+    e.coat,
+  );
+  if (dist(e, p) < 4 || (p.dartMode && dist(e, p) < 8)) {
+    c.save();
+    c.font = "bold 9px sans-serif";
+    c.textAlign = "center";
+    const label = tr(species[e.kind]),
+      py = y - petSizes[e.kind] * 0.73 - 6;
+    let width = c.measureText(label)?.width || 50;
+    box(x - width / 2 - 4, py - 10, width + 8, 14, "#102238ba");
+    c.fillStyle = "#fdf4ce";
+    c.fillText(label, x, py);
+    c.restore();
+  }
   if (sleep) {
     c.fillStyle = "#fff8bb";
     c.font = "bold 11px sans-serif";
@@ -55,20 +72,38 @@ function companion(x, y) {
   let a = p.pets[p.buddy];
   if (!a) return 0;
   if (p.riding) {
-    oval(x, y, 21, 5, "#1d234749");
-    spritePet(a.kind, x, y, walking, face === -1, true);
-    return 21;
+    oval(x, y, petSizes[a.kind] * 0.28, 5, "#1d234749");
+    spritePet(
+      a.kind,
+      x,
+      y,
+      walking,
+      breathEnd > t ? Math.cos(breathHeading) < 0 : face === -1,
+      true,
+      a.coat,
+    );
+    const u = clamp((t - mountingAt) / 0.32, 0, 1);
+    return mountLift(a.kind) * u + 7 * Math.sin(Math.PI * u);
   }
-  if (follower) {
+  if (follower && dist(follower, p) < Math.max(W, H) / T + 5) {
     let f = follower;
+    oval(
+      X(f.x),
+      Y(f.y) - elevation(f.x, f.y),
+      petSizes[a.kind] * 0.23,
+      4,
+      "#1d234749",
+    );
     spritePet(
       a.kind,
       X(f.x),
       Y(f.y) -
         elevation(f.x, f.y) -
-        (a.kind === 8 ? 12 + Math.sin(t * 4) * 3 : 0),
+        ([8, 18].includes(a.kind) ? 12 + Math.sin(t * 4) * 3 : 0),
       f.moving,
       f.left,
+      false,
+      a.coat,
     );
   }
   return 0;
@@ -76,6 +111,7 @@ function companion(x, y) {
 function rideSpeed() {
   return p.riding
     ? 1.6 +
+        (spurUntil > t ? 0.62 : 0) +
         learn(36) * 0.25 +
         Math.min(0.25, (p.pets[p.buddy]?.bond || 0) * 0.025)
     : 1;
@@ -91,7 +127,7 @@ function petShop() {
       [...new Set([0, 4, 6, 3, ...fauna(z())])]
         .map((i) =>
           card(
-            petIcon(i),
+            petIcon(i, penCoat(i)),
             species[i],
             "buyPet(" + i + ")",
             false,
@@ -136,9 +172,9 @@ function makeLauncher() {
   save();
   petPage();
 }
-function addPet(kind) {
-  if (p.pets.some((a) => a.kind === kind)) return false;
-  p.pets.push({ kind, name: species[kind], bond: 1 });
+function addPet(kind, coat = penCoat(kind)) {
+  if (p.pets.some((a) => a.kind === kind && a.coat === coat)) return false;
+  p.pets.push({ kind, coat, name: species[kind], bond: 1 });
   selectPet(p.pets.length - 1, false);
   return true;
 }
@@ -149,6 +185,9 @@ function buyPet(i) {
 }
 function selectPet(i, ride) {
   follower = null;
+  p.stay = null;
+  breathEnd = wardUntil = spurUntil = scentUntil = 0;
+  mountingAt = -1;
   let a = p.pets[i];
   p.pet = !!a;
   p.buddy = a ? i : -1;
@@ -159,8 +198,20 @@ function petPage(i = p.buddy) {
   let a = p.pets[i],
     n = learn(35) ? 10 : 6;
   page(
-    "เพื่อนสัตว์ · " + p.pets.length + "/" + species.length,
-    "<small>ตลาดในหมู่บ้านมีร้านสัตว์ • แตะโจมตีเพื่อเล็งสัตว์ใกล้ตัว ลากเพื่อเลือกทิศ แล้วยืนข้างตัวที่หลับและแตะรับเลี้ยง</small><br>" +
+    "เพื่อนสัตว์ · " +
+      new Set(p.pets.map((a) => a.kind)).size +
+      "/" +
+      species.length +
+      " · " +
+      p.pets.length +
+      " ♥",
+    "<small>" +
+      dual(
+        "สกิลคู่หูอยู่ที่ปุ่มคำสั่ง • เร่งฝีเท้าขณะขี่ ดมกลิ่นหาสัตว์ คุ้มกันลดความเสียหาย มังกรพ่นไฟได้",
+        "Open Skills for sprint, scent tracking and guard. Dragons breathe fire instead of guarding.",
+      ) +
+      "</small><br>" +
+      "<small>ตลาดในหมู่บ้านมีร้านสัตว์ • แตะโจมตีเพื่อเล็งสัตว์ใกล้ตัว ลากเพื่อเลือกทิศ แล้วยืนข้างตัวที่หลับและแตะรับเลี้ยง</small><br>" +
       (p.launcher
         ? btn(
             p.dartMode ? "เก็บปืนกล่อมฝัน" : "ถือปืน · " + p.darts + " ลูก",
@@ -179,13 +230,15 @@ function petPage(i = p.buddy) {
       ) +
       (a
         ? '<div class="petCard">' +
-          petIcon(a.kind) +
+          petIcon(a.kind, a.coat) +
           "<b>" +
           named(a.name === species[a.kind] ? tr(a.name) : a.name) +
           "</b>　♥ " +
           a.bond +
           " / 10<br><small>" +
-          species[a.kind] +
+          tr(species[a.kind]) +
+          " · " +
+          tr(coatNames[a.coat]) +
           " • คู่หูช่วยโจมตี +5" +
           (mounts.includes(a.kind) ? " • ยิ่งสนิทยิ่งวิ่งเร็ว" : "") +
           "</small><br>" +
@@ -197,6 +250,14 @@ function petPage(i = p.buddy) {
           (mounts.includes(a.kind)
             ? btn("ขี่", "selectPet(" + i + ",true);resume()", true, 30)
             : "") +
+          (i === p.buddy && !room
+            ? btn(
+                p.stay ? "เรียกกลับ" : "รอตรงนี้",
+                "resume();ranchCommand(3)",
+                false,
+                36,
+              )
+            : "") +
           btn("ลูบหัว", "pat(" + i + ")", false, 28) +
           btn("ตั้งชื่อ", "namePet(" + i + ")", false, 36) +
           btn("ให้พัก", "selectPet(-1);resume()") +
@@ -206,11 +267,17 @@ function petPage(i = p.buddy) {
       p.pets
         .map((v, j) =>
           card(
-            petIcon(v.kind),
+            petIcon(v.kind, v.coat),
             named(v.name === species[v.kind] ? tr(v.name) : v.name),
             "petPage(" + j + ")",
             i === j,
-            p.buddy === j ? (p.riding ? "กำลังขี่" : "ติดตาม") : "♥ " + v.bond,
+            p.buddy === j
+              ? p.riding
+                ? "กำลังขี่"
+                : p.stay
+                  ? "รอตรงนี้"
+                  : "ติดตาม"
+              : "♥ " + v.bond,
           ),
         )
         .join("") +
@@ -303,9 +370,11 @@ function sleeper() {
 function adoptSleeping() {
   let a = sleeper();
   if (!a) return;
-  if (!addPet(a.kind)) {
+  if (!addPet(a.kind, a.coat)) {
     a.nap = 0;
-    return note("มีเพื่อนพันธุ์นี้แล้ว ปล่อยกลับป่า");
+    return note(
+      dual("มีคู่หูลายนี้แล้ว ปล่อยกลับป่า", "Already have this coat · Released"),
+    );
   }
   a.nap = 0;
   if (sharedArea())

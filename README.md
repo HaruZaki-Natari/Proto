@@ -1,15 +1,20 @@
 # Aetherfall • เศษเสียงแห่งระฆัง
 
-[ดาวน์โหลด APK 0.0.7](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.7/Aetherfall-0.0.7.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.7.apk.sha256)
+[ดาวน์โหลด APK 0.0.8](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.8/Aetherfall-0.0.8.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.8.apk.sha256)
 
-![เมือง โรงเตี๊ยม ร้านอาวุธ ร้านเสื้อผ้า ม้านั่ง และบ้านสองชั้น](life.png)
+![การเก็บของ ร้านช่าง ร้านผ้า สัตว์ขี่ และชาวเมือง](fieldwork.png)
+
+[ชมภาพเคลื่อนไหวจากเกม](adventure.gif)
 
 เกมผจญภัย Pixel Art ภาษาอังกฤษและไทย เปลี่ยนภาษาได้ที่หน้าไตเติล **English → ไทย** เล่นคนเดียวได้แบบออฟไลน์บน Android 8 ขึ้นไปที่ใช้ WebView รุ่นใหม่ สำรองเซฟแล้วติดตั้ง APK ทับแอปเดิมเพื่อรักษาเซฟ หรือเปิด `assets/index.html` ในเบราว์เซอร์เพื่อเล่นเวอร์ชันเว็บ เซฟของทั้งสองแบบแยกกัน
 
 ## ก้าวแรกในต่างโลก
 
 - เลือกช่องว่างจาก 6 ช่อง ตั้งชื่อ เลือกเผ่าได้จาก 20 เผ่า ปรับรูปร่าง หน้าตา ชุดและพรสวรรค์ เลือกเผ่าได้ครั้งเดียว คัทซีนจะเริ่มเองและข้ามได้ มีแสงขาววาบตอนรถชน ปรับลดแสงวาบได้จากหน้าตั้งค่า
-- เริ่มด้วยหมัดเปล่า 0 เหรียญและกระเป๋าว่าง คุยกับมะลิ เก็บสมุนไพรสองกอทางขวาบน แล้วกลับมาส่ง 3 ชิ้นเพื่อปลดล็อกเวท
+- เริ่มด้วยหมัดเปล่า 0 เหรียญและกระเป๋าว่าง คุยกับมะลิ เดินไปหาสมุนไพรสองกอทางขวาบน กดปุ่มทองค้างไว้จนแถบเต็ม แล้วกลับมาส่ง 3 ชิ้นเพื่อปลดล็อกเวท
+- หาไม้จากกิ่งไม้สองต้นกับสมุนไพร 1 ชิ้น ทำพลั่วขุดที่ **กระเป๋า → เครื่องมือ** หรือแวะร้านช่างเพื่อซื้อเครื่องมือ ใช้พลั่วขุดกับแร่และหิน ขวานกับต้นไม้ และเคียวกับแปลงข้าว
+- ล่าและจับสัตว์ได้ 24 ชนิด มีสีและลายให้สะสมชนิดละ 6 แบบ ขี่ได้ 16 ชนิด ใช้ปุ่ม **คำสั่ง** เพื่อสั่งรอ เรียกกลับ ขึ้นขี่ หรือใช้สกิลคู่หู
+- เดินหาหุ่นโชว์ในร้านผ้าเพื่อทดลองสวมชุดใหม่ 10 แบบตามเมืองต่าง ๆ ชุดที่ซื้อแล้วจะอยู่ในตู้เสื้อผ้าของเซฟนั้น
 - เปิด **เควส → รถด่วนข้ามโลก** เพื่ออ่านจดหมาย 7 ตอนและเลือกบทส่งท้าย เดินเปิดหมอกบนแผนที่ สำรวจ 36 ชุมชนและ 324 ค่าย พักที่ลานชมวิว ตามหาสัตว์ขี่และร้านลับ
 - ลองซูมโลกด้วยสองนิ้ว จัดช่องลัด 10 ช่อง และปรับปุ่มกับกราฟิกที่ **กระเป๋า → ระบบ** ถ้าเห็นเหตุการณ์ข้างทาง เดินเข้าไปสำรวจหรือเดินผ่านได้
 - แวะโรงเตี๊ยม สั่งอาหารแล้วเดินไปนั่งกิน จ่ายที่เคาน์เตอร์ ลองเลือกอาวุธจากชั้น หรือตามหาสำนักฝึกเพื่อเปิดทักษะสายใหม่
@@ -17,6 +22,7 @@
 - เล่นคู่ในรุ่นเดียวกันที่ **กระเป๋า → ระบบ → ชวนเพื่อน** เจ้าบ้านส่งรหัส 10 ตัวและกดยอมรับเพื่อน เดินแยกกันได้ เปิดกระเป๋าและเก็บความคืบหน้าในเซฟของตัวเอง บ้าน ที่ดิน เควสและเหตุการณ์ห่างไกลแยกกันตามผู้เล่น
 - ใช้ **สำรองเซฟ** ที่หน้าไตเติลเพื่อส่งออกไฟล์ JSON ก่อนถอนเกมหรือเปลี่ยนเครื่อง เลือก Google Drive ได้ถ้า Android แสดงตัวเลือกนี้ นำเข้าลงช่องว่างเท่านั้น ยังไม่มีบัญชี Google หรือการซิงก์อัตโนมัติ
 
+![เมืองและโรงเตี๊ยม](life.png)
 ![นักเดินทางและชุดต่าง ๆ](travelers.png)
 ![ฉากเปิด](cafe.png)
 
@@ -29,6 +35,6 @@ The Android app loads bundled Canvas and JavaScript assets in a Java WebView. So
 - Run `python tools/pixel.py` to regenerate the sprite sheets or `python tools/offline.py` to generate the standalone web edition in `build/Aetherfall.html`.
 - Use a JDK and Android build tools with aapt, d8, zipalign and apksigner. Set `ANDROID_JAR` to an Android 35 platform jar, `KEYSTORE` to your private signing keystore outside the repository and `SIGN_PASS` to its password. Run `sh build.sh`. Use a single signing key with the same password and keep a private backup for future upgrades.
 
-The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.7`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
+The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.8`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
 
 English is the initial language and Thai can be selected on the title screen. Buildings use shared layouts with regional furnishing variations. Full NPC schedules and a persistent multiplayer server remain future work.

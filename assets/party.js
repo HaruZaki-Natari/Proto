@@ -138,7 +138,7 @@ function connectParty(host) {
     last: 0,
   });
   partyPage();
-  let target = "af007-" + code;
+  let target = "af008-" + code;
   try {
     let peer = (a.peer = new window.Peer(
       host
@@ -214,6 +214,12 @@ function publicHero() {
     y: p.y,
     walk: walking,
     face,
+    coat: p.pets[p.buddy]?.coat || 0,
+    power: fieldSkill(),
+    breathHeading,
+    work: gathering
+      ? [gathering.job, gathering.progress, gathering.tier]
+      : null,
     ride: p.riding ? p.pets[p.buddy]?.kind : -1,
     arc: Math.max(0, arc),
     heading,
@@ -270,7 +276,7 @@ function safeHero(v) {
     cut: idx(v.cut, 3),
     hair: idx(v.hair, 3),
     skin: idx(v.skin, 2),
-    outfit: idx(v.outfit, 5),
+    outfit: idx(v.outfit, outfits.length - 1),
     face: v.face === -1 ? -1 : 1,
     walk: !!v.walk,
     arc: bounded(v.arc, 0.23),
@@ -289,12 +295,25 @@ function safeHero(v) {
     scarf: idx(v.scarf, 12),
     back: idx(v.back, 12),
     inside: tuple(v.inside, 4) ? v.inside : null,
-    pet: tuple(v.pet, 5) && idx(v.pet[0], 11) === v.pet[0] ? v.pet : null,
+    pet:
+      tuple(v.pet, 5) && idx(v.pet[0], species.length - 1) === v.pet[0]
+        ? v.pet
+        : null,
     bolts: Array.isArray(v.bolts)
       ? v.bolts.slice(0, 18).filter((b) => tuple(b, 6))
       : [],
     scene:
       tuple(v.scene, 4) && v.scene[2] === idx(v.scene[2], 36) ? v.scene : null,
+    coat: idx(v.coat, 5),
+    power: idx(v.power, 4),
+    breathHeading: Number.isFinite(v.breathHeading) ? v.breathHeading : 0,
+    work: tuple(v.work, 3)
+      ? {
+          job: idx(v.work[0], 4),
+          progress: bounded(v.work[1], 1),
+          tier: idx(v.work[2], 3),
+        }
+      : null,
     ride: mounts.includes(v.ride) ? v.ride : -1,
   };
 }
@@ -409,6 +428,7 @@ function receiveParty(a, m) {
       if (o?.type === "resource" && active(o) && dist(o, a.friend) < 1.8) {
         a.pick = t;
         p.inv[o.sub] += 2;
+        if (o.sub === 1) p.stone += stoneVein(o) ? 3 : 1;
         p.loot[o.id] = clock() + 24;
         xp(3);
         burst(o, "#fff799");
@@ -431,13 +451,19 @@ function receiveParty(a, m) {
     a.friend = h;
     p.day = m.day;
     p.time = m.time;
+    if (
+      Number.isFinite(m.streetTime) &&
+      m.streetTime >= 0 &&
+      Math.abs(m.streetTime - streetTime) > 0.35
+    )
+      streetTime = m.streetTime;
     p.weather = m.weather;
     a.mobs = m.mobs
       .slice(0, 180)
       .filter(
         (v) =>
           Array.isArray(v) &&
-          v.length === 11 &&
+          v.length === 14 &&
           v.every(Number.isFinite) &&
           v[0] >= 0 &&
           v[1] >= 0 &&
@@ -446,25 +472,49 @@ function receiveParty(a, m) {
           v[2] >= 0 &&
           v[2] < 36 &&
           v[3] >= 0 &&
-          v[3] <= 11 &&
+          Number.isInteger(v[3]) &&
+          v[3] < species.length &&
+          Number.isInteger(v[11]) &&
+          v[11] >= 0 &&
+          v[11] < 6 &&
           v[5] > 0,
       )
-      .map(([x, y, i, kind, hp, max, j, beast, bandit, wind, nap]) => ({
-        x,
-        y,
-        sx: x,
-        sy: y,
-        i,
-        kind,
-        hp,
-        max,
-        j,
-        beast,
-        bandit,
-        wind,
-        nap: nap ? t + 0.3 : 0,
-        dead: 0,
-      }));
+      .map(
+        ([
+          x,
+          y,
+          i,
+          kind,
+          hp,
+          max,
+          j,
+          beast,
+          bandit,
+          wind,
+          nap,
+          coat,
+          moving,
+          left,
+        ]) => ({
+          x,
+          y,
+          sx: x,
+          sy: y,
+          i,
+          kind,
+          hp,
+          max,
+          j,
+          beast,
+          bandit,
+          wind,
+          coat,
+          moving: !!moving,
+          left: !!left,
+          nap: nap ? t + 0.3 : 0,
+          dead: 0,
+        }),
+      );
     a.worldBuild = {};
     a.worldLoot = {};
     for (let row of m.terrain.slice(0, 2500)) {
@@ -510,6 +560,9 @@ function netTick() {
         +!!e.bandit,
         e.wind,
         +(e.nap > t),
+        e.coat || 0,
+        +!!e.moving,
+        +!!e.left,
       ]);
   let terrain = [];
   for (
@@ -531,6 +584,7 @@ function netTick() {
     hero: publicHero(),
     day: p.day,
     time: p.time,
+    streetTime,
     weather: p.weather,
     mobs,
     terrain,
@@ -592,7 +646,7 @@ function drawPartner() {
   if (a.inside || dist(a, p) > Math.max(W, H) / T + 16) return;
   if (a.pet) {
     let [k, x, y, l, m] = a.pet;
-    spritePet(k, X(x), Y(y) - elevation(x, y), !!m, !!l);
+    spritePet(k, X(x), Y(y) - elevation(x, y), !!m, !!l, false, a.coat);
   }
   for (let [x, y, dx, dy, dart, blast] of a.bolts)
     bolt({ x, y, dx, dy, dart, blast });
@@ -611,8 +665,16 @@ function drawPartner() {
 }
 function friendArt(a, x, y) {
   if (a.ride >= 0 && !room) {
-    spritePet(a.ride, x, y, a.walk, a.face < 0, true);
-    y -= 21;
+    spritePet(
+      a.ride,
+      x,
+      y,
+      a.walk,
+      a.power === 3 ? Math.cos(a.breathHeading) < 0 : a.face < 0,
+      true,
+      a.coat,
+    );
+    y -= mountLift(a.ride);
   }
   figure(a, x, y, a.walk, a.face, a.north, a.seat, a.arc, a.dash);
   if (a.dash)
@@ -623,7 +685,10 @@ function friendArt(a, x, y) {
       c.restore();
     }
   if (!room) {
-    if (a.weapon !== 4) worldIcon(13 + a.weapon, x + a.face * 13, y - 13, 20);
+    skillTrails(x, y, a.power, a.face, a.breathHeading, a.ride, a.pet);
+    if (a.work) fieldPose(x, y, a.work, a.face);
+    else if (a.weapon !== 4)
+      worldIcon(13 + a.weapon, x + a.face * 13, y - 13, 20);
     skillArt(x, y, a);
   }
   c.save();

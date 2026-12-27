@@ -180,10 +180,10 @@
 }
 .petIcon {
   width: 46px;
-  height: 42px;
+  height: 33px;
   display: inline-block;
   background: url(pets.png) no-repeat;
-  background-size: 400% 1200%;
+  background-size: 1800% 4800%;
   vertical-align: middle;
   image-rendering: pixelated;
   flex: none;
@@ -196,8 +196,8 @@
   padding: 8px;
 }
 .petCard .petIcon {
-  width: 76px;
-  height: 68px;
+  width: 90px;
+  height:65px;
 }
 #panel.mapbook {
   width: min(810px, 100%);

@@ -85,7 +85,7 @@ assert.equal(
   false,
 );
 click("ชุด");
-assert.equal(d.querySelectorAll("button:disabled").length, 2);
+assert.equal(d.querySelectorAll("button:disabled").length, 12);
 click("ราตรี");
 click("บันทึกชุด");
 assert.equal(save().outfit, 2);
@@ -175,6 +175,12 @@ for (const data of [
     { hot: [4, 7, 8, 3, null, 12, 99, null, 2, null] },
     { homes: { 1: { theme: 1, roof: 0, plan: 1, decor: { 14: 1 } } } },
     { closet: [37] },
+    { tools: [1, 2, 4] },
+    { twigs: { bad: 7 } },
+    { suits: [5] },
+    { stay: { x: -1, y: 66 } },
+    { stone: -8 },
+    { pets: [{ kind: 4, bond: 1, name: "Cedar", coat: 6 }] },
     { lessons: [99] },
     { fine: -2 },
     { favors: { 2: -4 } },
@@ -242,5 +248,65 @@ assert.equal(
 assert.deepEqual(errors, []);
 console.log(
   "DOM PASS English title, Thai character creation, locked race, language switching, 10th quick slot, two-finger zoom limits",
+);
+// Press, release, loss of capture and click are distinct Android pointer events.
+const use = id("use");
+function press(evt, ptr = 13) {
+  const e = new win.MouseEvent(evt, { bubbles: true, button: 0, detail: 1 });
+  Object.defineProperty(e, "pointerId", { value: ptr });
+  use.dispatchEvent(e);
+}
+win.eval("Object.assign(p,center(5));p.x+=2;p.y-=3;resetInput();update(.02)");
+press("pointerdown");
+win.workTick(0.15);
+press("pointerup");
+press("click");
+assert.equal(win.eval("p.inv[2]"), 0);
+press("pointerdown");
+press("pointercancel");
+win.workTick(1);
+assert.equal(win.eval("p.inv[2]"), 0);
+press("pointerdown");
+win.workTick(0.8);
+press("pointerup");
+press("click");
+assert.equal(win.eval("p.inv[2]"), 2);
+assert.equal(win.eval("gathering"), null);
+assert.equal(id("shade").hidden, true);
+win.eval("p.x+=1;update(.01)");
+win.onkeydown({ code: "KeyE" });
+win.workTick(0.3);
+win.onkeyup({ code: "KeyE" });
+assert.equal(win.eval("gathering"), null);
+win.onkeydown({ code: "KeyE" });
+win.workTick(0.8);
+win.onkeyup({ code: "KeyE" });
+assert.equal(win.eval("p.inv[2]"), 4);
+id("orderBtn").click();
+assert.equal(id("orders").hidden, false);
+const cmd = (s) => {
+  const el = [...d.querySelectorAll("#orders button")].find((b) =>
+    b.textContent.includes(s),
+  );
+  assert.ok(el, s + " absent");
+  el.click();
+};
+cmd("Tools");
+assert.match(id("panel").textContent, /Pickaxe/);
+assert.doesNotMatch(id("panel").textContent, /[ก-๛]/);
+click("✕");
+win.eval("addPet(4,2);followPet(.02)");
+id("orderBtn").click();
+cmd("Stay");
+cmd("Recall");
+cmd("Mount");
+assert.ok(win.eval("p.riding"));
+cmd("Sprint");
+assert.match(id("orders").textContent, /Sprint [67]s/);
+cmd("Dismount");
+assert.ok(!win.eval("p.riding"));
+assert.deepEqual(errors, []);
+console.log(
+  "DOM PASS touch and keyboard hold, release, cancellation, tools and mounted commands",
 );
 dom.window.close();

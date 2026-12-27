@@ -41,6 +41,8 @@ for (const f of [
   "venues",
   "happenings",
   "radiance",
+  "field",
+  "ranch",
   "game",
 ])
   vm.runInThisContext(fs.readFileSync("assets/" + f + ".js", "utf8"));
@@ -61,6 +63,7 @@ function reach(type, i = 5) {
   p.x = o.x;
   p.y = o.y;
   interact();
+  if (gathering) workTick(3);
 }
 reach("farm");
 assert.equal(p.inv[5], 0);
@@ -361,6 +364,8 @@ for (let k of [2, 3]) {
   p.y = origin.y - 3;
   assert.equal(nearest().sub, 2);
   interact();
+  workTick(2);
+  if (gathering) workTick(3);
 }
 assert.equal(p.inv[2], 4);
 deliver(5);
@@ -867,5 +872,249 @@ console.log(
     assert.doesNotMatch(String(tr(line)), /[ก-๛]/);
   console.log(
     "PASS floor plans, free aisles, save round trip, streamed terrain, follower distance, 37 physical events, English dialogue",
+  );
+}
+// 0.0.8. The street simulation must survive midnight and time skips without removing anyone.
+{
+  start(6, 0, 1);
+  stopFilm();
+  resume();
+  const go = (o) => {
+    p.x = o.x;
+    p.y = o.y;
+    ensureView();
+  };
+  for (let i = 0; i < 36; i++) {
+    go(center(i));
+    let prev,
+      pausedOnce = new Set();
+    for (let f = 0; f < 720; f++) {
+      streetTime = f / 20;
+      p.time = f < 300 ? 23.99 : 0.01;
+      const people = locals().filter((a) => a.type === "citizen");
+      assert.equal(people.length, 6 + grade(i) * 4);
+      for (let j = 0; j < people.length; j++) {
+        const o = people[j];
+        if (prev) {
+          assert.equal(o.id, prev[j].id);
+          assert.ok(dist(prev[j], o) <= 0.05, "No teleport or speed spike");
+        }
+        if (o.idle) pausedOnce.add(o.id);
+        assert.ok(insideWard(o));
+        for (let m = 0; m < j; m++) assert.ok(dist(o, people[m]) >= 1.08);
+      }
+      prev = people.map(({ x, y, id }) => ({ x, y, id }));
+    }
+    assert.equal(pausedOnce.size, prev.length);
+  }
+  go(center(5));
+  p.time = 10;
+  arc = 0.13;
+  for (let j = 0; j < 120; j++) {
+    t += 0.05;
+    update(0.05);
+    if (j > 2) assert.equal(arc, 0);
+  }
+  let rotations = 0;
+  els.actors.width = 1536;
+  ctx.rotate = () => rotations++;
+  for (let j = 0; j < 120; j++) {
+    t += 0.05;
+    person(100, 100, 0, "#df3e3a", false);
+  }
+  assert.equal(rotations, 0);
+  ctx.rotate = noop;
+  console.log(
+    "PASS continuous residents, pedestrian speed, spacing and pauses in 36 towns, no idle rotation",
+  );
+  const before = JSON.parse(JSON.stringify(p));
+  for (const k of ["tools", "suits", "twigs", "stone"]) delete before[k];
+  assert.deepEqual(readBackup(JSON.stringify(before)).tools, [0, 0, 0]);
+  const hold = (o, seconds = 3) => {
+    go(o);
+    assert.equal(nearest().id, o.id);
+    interact();
+    workTick(seconds);
+  };
+  let here = center(5);
+  go({ x: here.x + 38, y: here.y + 24 });
+  const wild = localObjects(20).filter((o) => o.type === "resource");
+  const ore = wild.find((o) => o.sub === 1),
+    herbs = wild.find((o) => o.sub === 2),
+    wood = wild.filter((o) => o.sub === 0);
+  assert.ok(ore && herbs && wood.length >= 2);
+  hold(ore);
+  assert.ok(paused && !gathering);
+  assert.equal(p.inv[1], 0);
+  resume();
+  hold(herbs, 0.13);
+  assert.ok(gathering);
+  cancelWork();
+  assert.equal(p.inv[2], 0);
+  hold(herbs, 0.1);
+  keys.KeyD = true;
+  update(0.01);
+  keys.KeyD = false;
+  assert.equal(gathering, null);
+  assert.equal(p.inv[2], 0);
+  update(0.01);
+  hold(herbs);
+  assert.equal(p.inv[2], 2);
+  assert.ok(!active(herbs));
+  hold(wood[0]);
+  assert.equal(p.inv[0], 1);
+  hold(wood[0]);
+  assert.equal(p.inv[0], 1);
+  resume();
+  hold(wood[1]);
+  assert.deepEqual(p.inv.slice(0, 3), [2, 0, 2]);
+  getTool(1, false);
+  assert.equal(p.tools[1], 1);
+  assert.equal(p.inv[0], 0);
+  resume();
+  hold(ore, 0.5);
+  assert.equal(p.inv[1], 0);
+  workTick(2);
+  workTick(2);
+  assert.equal(p.inv[1], 2);
+  assert.ok(p.stone > 0);
+  p.gold = 555;
+  getTool(1, true);
+  assert.equal(p.gold, 555);
+  for (let i = 0; i < 36; i++) {
+    const o = objects.find(
+      (a) => a.type === "venue" && a.sub === 10 && a.i === i,
+    );
+    assert.ok(o && insideWard(o));
+    go(o);
+    interact();
+    assert.equal(room.site.sub, 10);
+    assert.equal(furniture().filter((q) => q.k === "tool").length, 6);
+    if (i === 5) {
+      const q = furniture().find((q) => q.k === "tool");
+      room.x = q.x;
+      room.y = q.y;
+      interact();
+      assert.ok(paused);
+      getTool(0, true);
+      assert.equal(p.gold, 539);
+      assert.equal(p.tools[0], 1);
+      resume();
+    }
+    exitBuilding();
+  }
+  hold(wood[0]);
+  assert.equal(p.inv[0], 2);
+  assert.ok(!active(wood[0]));
+  const farm = objects.find((o) => o.type === "farm");
+  p.crops[farm.id] = clock() - 0.1;
+  hold(farm, 0.2);
+  assert.equal(p.inv[4], 0);
+  workTick(2);
+  assert.equal(p.inv[4], 2);
+  assert.deepEqual(readBackup(JSON.stringify(p)).tools, p.tools);
+  console.log(
+    "PASS early release, movement cancel, bare-handed start, pickaxe, mining, felling, rice, 36 tool shops and backups",
+  );
+  const stocked = new Set();
+  for (let i = 0; i < 36; i++) {
+    const o = objects.find(
+      (a) => a.type === "venue" && a.sub === 2 && a.i === i,
+    );
+    go(o);
+    interact();
+    const suits = furniture().filter((a) => a.k === "suit");
+    assert.equal(suits.length, 4);
+    for (let q of suits) stocked.add(suitAt(q.n));
+    if (i === 3) {
+      let n = suitAt(1),
+        prior = p.outfit,
+        cash = p.gold;
+      room.x = suits[1].x;
+      room.y = suits[1].y;
+      interact();
+      assert.ok(paused);
+      assert.equal(p.outfit, prior);
+      assert.ok(!ownsLook(n));
+      purchaseSuit(1, false);
+      assert.equal(p.outfit, prior);
+      assert.ok(ownsLook(n));
+      purchaseSuit(1, true);
+      assert.equal(p.outfit, n);
+      assert.equal(p.gold, cash - suitPrice(n));
+      assert.equal(load(6).outfit, n);
+      assert.deepEqual(readBackup(JSON.stringify(p)).suits, [n]);
+    }
+    exitBuilding();
+  }
+  assert.equal(stocked.size, 10);
+  const faunaSet = new Set(units.filter((a) => a.beast).map((a) => a.kind));
+  assert.equal(faunaSet.size, 24);
+  for (let i = 0; i < 24; i++) {
+    const wild = units.find((a) => a.beast && a.kind === i);
+    go(wild);
+    wild.nap = t + 4;
+    interact();
+    assert.equal(p.pets[p.buddy].coat, wild.coat);
+    assert.equal(p.pets[p.buddy].kind, i);
+    resume();
+  }
+  assert.equal(mounts.length, 16);
+  assert.ok(petSizes[7] > petSizes[4]);
+  const lastCoat = p.pets.at(-1).coat;
+  assert.ok(addPet(23, (lastCoat + 1) % 6));
+  assert.ok(!addPet(23, lastCoat));
+  go(center(5));
+  selectPet(4, false);
+  followPet(0.05);
+  ranchCommand(3);
+  const wait = { ...p.stay };
+  p.x += 40;
+  followPet(0.05);
+  assert.equal(dist(follower, wait), 0);
+  assert.deepEqual(readBackup(JSON.stringify(p)).stay, wait);
+  ranchCommand(4);
+  assert.ok(!p.riding);
+  ranchCommand(3);
+  assert.ok(!p.stay);
+  ranchCommand(4);
+  assert.ok(p.riding);
+  let speed = rideSpeed();
+  ranchCommand(5);
+  assert.ok(rideSpeed() > speed);
+  ranchCommand(6);
+  assert.equal(fieldSkill(), 2);
+  let until = wardUntil;
+  t++;
+  ranchCommand(6);
+  assert.equal(until, wardUntil);
+  ranchCommand(7);
+  assert.ok(scentUntil > t);
+  ranchCommand(4);
+  assert.ok(!p.riding);
+  t += 17;
+  selectPet(23, true);
+  ranchCommand(6);
+  assert.equal(fieldSkill(), 3);
+  assert.equal(safeHero(publicHero()).ride, 23);
+  assert.equal(safeHero(publicHero()).coat, p.pets[23].coat);
+  p.hot[9] = 17;
+  quick(9);
+  assert.ok(!p.riding);
+  assert.equal(readBackup(JSON.stringify(p)).hot[9], 17);
+  assert.equal(readBackup(JSON.stringify(p)).pets.length, 25);
+  lang = "en";
+  for (let word of [
+    ...species,
+    ...outfits,
+    ...implementsList,
+    ...toolTiers,
+    ...coatNames,
+    ...hotNames,
+    ...siteNames,
+  ])
+    assert.doesNotMatch(tr(word), /[ก-๛]/);
+  console.log(
+    "PASS walking tailor shops, paid looks, 24 wild species, multiple coats, mounting, recall, skills and co-op appearance",
   );
 }

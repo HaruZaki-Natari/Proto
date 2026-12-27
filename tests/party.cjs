@@ -66,6 +66,8 @@ function player(hair) {
     "venues",
     "happenings",
     "radiance",
+    "field",
+    "ranch",
     "game",
   ];
   const source = scripts
@@ -121,7 +123,12 @@ async function wait(fn, what) {
   );
   guest("p.x+=2;p.y-=3;draw()");
   await wait(() => host("party.friend.y===p.y-3"), "guest position");
-  guest("interact()");
+  guest("interact();workTick(.25)");
+  await wait(
+    () => host("party.friend.work?.job===2"),
+    "visible harvesting animation",
+  );
+  guest("workTick(1)");
   await wait(() => host("p.inv[2]===2"), "shared harvest");
   await wait(() => guest("Object.keys(p.loot).length"), "loot sync");
   guest(
@@ -150,6 +157,19 @@ async function wait(fn, what) {
   await wait(
     () => guest("party.friend.race===3&&party.friend.wave>0"),
     "host animation visible to guest",
+  );
+  host("p.outfit=14;addPet(23,4);selectPet(0,true)");
+  await wait(
+    () =>
+      guest(
+        "party.friend.outfit===14&&party.friend.ride===23&&party.friend.coat===4",
+      ),
+    "new outfit and mounted dragon coat",
+  );
+  host("ranchCommand(4);ranchCommand(3)");
+  await wait(
+    () => guest("party.friend.pet?.[0]===23&&!party.friend.pet[4]"),
+    "parked dragon on guest screen",
   );
   guest("draw();p.gold=300;save();leaveWorld()");
   assert.equal(guest("p.gold"), 300);

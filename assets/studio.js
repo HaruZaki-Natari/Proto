@@ -2,7 +2,24 @@
 const hairNames = ["ทอง", "เงิน", "แดง", "ดำ"],
   cutNames = ["ปลายพริ้ว", "หน้าม้า", "มวยคู่", "รวบสูง"],
   skinNames = ["พีช", "น้ำผึ้ง", "โกโก้"],
-  outfits = ["ลมแดง", "ใบชา", "ราตรี", "ช่างฝัน", "อัศวินนภา", "ซากุระ"],
+  outfits = [
+    "ลมแดง",
+    "ใบชา",
+    "ราตรี",
+    "ช่างฝัน",
+    "อัศวินนภา",
+    "ซากุระ",
+    "ผู้เดินเรือ",
+    "องครักษ์ทมิฬ",
+    "นักรำเพลิง",
+    "อัศวินหมอก",
+    "ช่างหนัง",
+    "แม่มดราตรี",
+    "นักบวชสุริยัน",
+    "พรานพฤกษา",
+    "กุหลาบหลวง",
+    "ผู้พิทักษ์คราส",
+  ],
   jobs = ["นักดาบ", "จอมเวท", "ชาวไร่"];
 const jobTips = [
   "อาวุธแรงขึ้น 5 หน่วยเมื่อปลดล็อก",
@@ -111,7 +128,8 @@ function ownsLook(i) {
   return (
     i < 4 ||
     (i === 4 && p.route === journey.length) ||
-    (i === 5 && p.orders >= 3)
+    (i === 5 && p.orders >= 3) ||
+    (i >= 6 && p.suits.includes(i))
   );
 }
 function chooseLook(key, value, edit) {
@@ -204,11 +222,21 @@ function menu(tab = 0, filter = 0, chosen = -1) {
         ? '<p class="bagTip">' +
           (filter
             ? "ไม่มีของในหมวดนี้"
-            : "กระเป๋าว่าง • เดินไปหากอสมุนไพรขวาบนของมะลิ แล้วแตะเก็บ") +
+            : "กระเป๋าว่าง • เดินไปหากอสมุนไพรขวาบนของมะลิ แล้วกดค้างเพื่อเก็บ") +
           "</p>"
         : `<div class="detail">${glyph(current)}<div><b>${items[current]} × ${p.inv[current]}</b><small>${itemHelp[current]}</small></div>${current === 7 || current === 8 ? btn("ใช้", "consume(" + current + ")", true, -1) : btn(current === 6 ? "คลัง" : "คราฟต์", current === 6 ? "armory()" : "craft()", false, -1)}</div>`;
     body += tiles([
       [15, "คราฟต์", "craft()"],
+      [
+        31,
+        "เครื่องมือ",
+        "kitPage()",
+        p.tools.filter(Boolean).length +
+          "/3 · " +
+          dual("หิน", "Stone") +
+          " " +
+          p.stone,
+      ],
       [18, "ช่องลัด", "slotBar(0)"],
       [13 + p.weapon, "อาวุธ", "armory()", weapons[p.weapon]],
       [20, "แต่งตัว", "wardrobe()"],
@@ -462,8 +490,15 @@ function marker(o) {
           ? 58
           : 36),
   );
-  if (Math.abs(x - W / 2) < 28 && v > H / 2 - 54 && v < H / 2 + 12)
-    v = H / 2 - 68;
+  const headroom = p.riding ? mountLift(p.pets[p.buddy].kind) : 0;
+  if (
+    Math.abs(x - W / 2) < (headroom ? 50 : 29) &&
+    v > H / 2 - 60 - headroom &&
+    v < H / 2 + 14
+  ) {
+    v = H / 2 - 72 - headroom;
+    if (v < 13) return;
+  }
   oval(x, v, 11, 11, "#132239df");
   ring(x, v, 11, "#ffdf90");
   worldIcon(id, x, v, 17);
@@ -484,10 +519,21 @@ function bossHUD(visible) {
 function nearbyRoutes() {
   return (
     '<h3>ค้นหาจุดใกล้ตัว</h3><div class="tiles">' +
-    ["ไม้", "แร่", "สมุนไพร", "ท่าปลา", "ตลาด", "บ้าน", ...siteNames.slice(0, 9)]
+    [
+      "ไม้",
+      "แร่",
+      "สมุนไพร",
+      "ท่าปลา",
+      "ตลาด",
+      "บ้าน",
+      ...siteNames.slice(0, 9),
+      siteNames[10],
+    ]
       .map((v, i) =>
         card(
-          glyph([0, 1, 2, 3, 35, 32, ...siteIcons][i]),
+          glyph(
+            [0, 1, 2, 3, 35, 32, ...siteIcons.slice(0, 9), siteIcons[10]][i],
+          ),
           v,
           "findNearby(" + i + ")",
         ),
@@ -504,7 +550,7 @@ function findNearby(index) {
       index < 3
         ? o.type !== "resource" || o.sub !== index
         : index >= 6
-          ? o.type !== "venue" || o.sub !== index - 6
+          ? o.type !== "venue" || o.sub !== (index === 15 ? 10 : index - 6)
           : o.type !== ["fish", "shop", "house"][index - 3]
     )
       continue;

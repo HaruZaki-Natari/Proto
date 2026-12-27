@@ -46,6 +46,7 @@ def save(name):
 hairs=['773346 c96b36 fdae46 fff0a1','404276 7683b6 b2d8f2 fcfafa','652846 a0354d f2564b ffab68','191830 30284a 504577 9182b0']
 faces=['ca6b64 f4a579 ffdbac','a54f46 cf754d f5ad6d','623047 974d43 c57658']
 clothes=['762844 e84252 ff9856 354676 6080aa','144253 198475 69efbe 263757 4d7295','452569 8054cb d19aff 372456 694596','864130 e59237 ffe280 774434 a76544','183567 328bd9 97faff 292f62 486ca7','5e2346 bf3676 ff9db4 54305d 854665']
+clothes += ['133f56 387884 89f2d6 183748 388085','391d41 99224a ffa25e 22203c 6e333e','83332b d94e41 ffb945 5a2029 af4d3b','333960 626dba a2d6ff 2b305f 5666ba','5f4533 ba7740 fff0ba 492c32 9d4e23','332657 895ac7 f9adff 2e244e 572d79','184854 479c9f b1f9ff f7d691 fff5dd','37433b 589459 b4e475 344245 70844a','40193a bd4e73 ffcac4 993154 fea49a','323658 50567a b9e4ff 202445 556688']
 def character(hair,style,skin,outfit,pose):
     a,b,c,d=hairs[hair].split();shade,blush,skin=faces[skin].split();dark,mid,hi,cloth,trim=clothes[outfit].split();back=pose>=3;step=[0,1,-1][pose%3]
     for j in range(11):
@@ -62,6 +63,15 @@ def character(hair,style,skin,outfit,pose):
     if outfit==3:box(12,25,8,5,bronze);box(14,26,4,3,brown)
     if outfit==4:
         for j in range(4):box(11+j,25+j,10-2*j,1,'b3d9ef' if j%2 else '7097cc')
+    if outfit>=6:
+        if outfit in (6,8,11,14):
+            for j in range(6):box(10-j,29+j,12+2*j,1,[dark,mid,cloth,mid,hi,gold][j])
+        if outfit in (7,9,15):
+            for x in [6,20]:box(x,23,6,3,hi);box(x,26,6,1,gold);dot(x+3,24,white)
+        if outfit in (8,12,14):line(11,24,18,30,hi,2);line(20,24,15,29,dark,2)
+        if outfit in (6,10,13):box(9,25,13,5,mid);box(11,25,9,4,cloth);box(12,30,6,3,bronze);box(12,30,6,1,gold)
+        if outfit in (9,11,15):gem(16,28,3,hi,mid);dot(16,28,white)
+        for j in range(2+outfit%4):dot(9+3*j,32,hi)
     if back:
         for j in range(9):box(10-j//4,24+j,12+2*(j//4),1,mid if j<8 else hi)
         gem(16,28,3,hi,gold);dot(16,28,white)
@@ -96,14 +106,16 @@ def character(hair,style,skin,outfit,pose):
         oval(15,13,9,8,b);oval(15,11,9,6,c)
         for x in (9,13,17,20):line(x,16,x+1,19,c)
     for x,y in [(9,7),(12,6),(17,6),(20,7)]:box(x,y,2,1,d)
+    if outfit in (8,14):star(23,10,hi);star(6,8,mid)
+    if outfit in (11,15):gem(8,11,3,gold,hi)
     if outfit==5:star(7,10,pink);star(10,9,lite)
     if outfit==4:
         for x in [11,15,19]:gem(x,5-(x==15),2,gold,lite)
         box(11,6,9,1,gold);dot(15,5,cyan)
     outline(32,40)
-init(48*32,36*40)
+init(48*32,6*len(clothes)*40)
 for i in range(48):
-    for j in range(36):
+    for j in range(6*len(clothes)):
         offset(i*32,j*40);character(i%4,i//4%4,i//16,j//6,j%6)
 save('actors')
 # Ten columns of 24px inventory, action and destination glyphs.
@@ -330,45 +342,178 @@ init(480,192)
 for i in range(10):offset(i%5*96,i//5*96);market(i);outline(96,96)
 save('markets')
 
-init(160,36*12)
-for i,pal in enumerate(['897a9f d4d6f6 ffffff','804147 d88045 ffb958','52323e 98553f c5855b','a13037 eb5a28 ffad47','64303b b9553c ee9e56','363760 6673a4 c4cff9','a74c2b f89136 ffd077','2b5476 3fbbae 6cfff4','563743 97514d f9bf76','1e6068 389d88 a5ffd6','282047 4a3876 9485cf','5b4579 b584e4 f7d7ff']):
- a,b,h=pal.split(); cat=i in [3,5,6,11];ant=i in [1,9];horse=i in [4,10];dr=i==7
- for f in range(4):
-  offset(f*40,i*36);d=[0,1,0,-1][f];y=21-abs(d)*(3 if i==0 else 1)
-  if i==8:
-   for s in [-1,1]:
-    for j in range(8):box(19+s*(7+j),y-3+j*d,2,9-j//2,b)
-   oval(19,y,8,8,a);oval(19,y+1,5,6,h);oval(19,y-6,10,8,b)
-   for s in [-1,1]:
-    line(19+s*9,y-14,19+s*7,y-10,a,3);oval(19+s*5,y-6,4,4,white);oval(19+s*5,y-6,2,3,ink);dot(18+s*5,y-7,white)
-   gem(19,y-2,2,gold,bronze);outline(40,36);continue
-  for x in (11,23):
-   for s in (-1,1):
-    u=x+2*s;v=30+2*s*d*(1 if x==11 else -1);line(u,y,u+s*d,v,a if s==-1 else b,3);box(u+s*d,v,3,2,ink)
-  if i==0:oval(8,y,4,4,white)
-  elif cat or horse or dr:
-   for j in range(10):
-    yy=y+int(math.sin(j*.5+f)*2)+j*(1 if horse else -1);oval(12-j,yy,2,3 if j<8 else 2,white if cat and j>6 else (a if horse else b))
-  oval(17,y+1,11,6,a);oval(17,y-1,11,5,b);box(11,y-5,12,2,h);box(16,y+4,8,2,white)
-  v=y-(7 if ant or horse else 4)
-  if horse:line(21,y,24,v-3,b,6);line(17,y-4,22,v-5,a,4);line(15,y-6,21,v-5,a,2)
-  for x in [22,29]:
-   if ant:
-    line(x,v-4,x-2,v-11,gold,2);box(x-5,v-9,4,2,lite);box(x-4,v-11,2,3,lite)
-   else:
-    n=13 if not i else 9;box(x,v-n,3,n,a);box(x+1,v-n+1,1,n-2,pink if not dr else gold);box(x-1,v-6,6,4,b)
-  oval(26,v,8,7,b);box(22,v-6,9,2,h);oval(31,v+3,5,3,white if i!=2 else pink);box(34,v+1,3,2,ink);box(27,v-2,3,4,ink);dot(28,v-2,white);box(24,v+2,3,1,pink)
-  if ant:
-   for j in range(4):box(10+j*3,y-3+j%2*3,2,2,white)
-  if i==2:box(32,v+2,2,6,lite);box(30,v+6,3,2,lite)
-  if i==6:
-   for j in range(3):box(10+j*3,y-5,2,4,a)
-  if dr:
-   for j in range(10):box(17-j,y-5-j+d*3,2,10-j//2,h if j%3==0 else a)
-   gem(24,v-4,2,gold,lite)
-  if i in [9,10,11]:star(9,9+d,cyan)
-  outline(40,36)
+# 6 frames across, 3 columns of coats. Top and bottom halves each hold all 24 species.
+# Frame 0 is standing, frames 1–4 are a gait, frame 5 is a relaxed blink.
+colors = ['aca0b9 e3dae6 fffbfa','804147 cd7948 f8bd73','503238 91543b c78862','992b37 ec652d ffbb69',
+ '5a2b33 ad5031 ef9861','363757 64719f b3c5f6','a74c2b f69037 f8cd70','214b6c 279c96 75ffe1',
+ '51323a 965048 f6be72','1b565e 289580 9fffc9','221e3e 413960 8582bb','554276 b893e4 fcd7fa',
+ '854028 e18531 ffe8bd','4c505d a5a8b9 fbf7ed','533739 92573c e0a163','793744 c07451 ffd294',
+ '872539 e24d38 ffd563','5c3882 b3ace1 ffeaff','753848 cd6343 efb052','303f4f 687588 fffeec',
+ '784942 c9a579 fffbca','35477d 478eba d3ffff','4a354a 82524d cf8e58','322d5b 6c47b6 f2a1ff']
+def beast(k,coat,f):
+    a,b,h=colors[k].split()
+    if coat:
+        tint=['','fee68b','6e4f86','fffbe2','1b424f','f69872'][coat]
+        a,b,h=blend(a,tint,.15),blend(b,tint,.32),blend(h,tint,.18)
+    horse=k in (4,10,17,20); deer=k in (1,9); dragon=k in (7,16,21,23)
+    cat=k in (6,12,13); ram=k==15; bear=k in (14,22); boar=k==2
+    gait=[0,-1,0,1,0,0][f]; step=[0,0,-1,0,1,0][f]
+    up=abs(step); y=(26 if horse or deer else 29)-up; blink=f==5
+    night=blend(a,ink,.44); cream=blend(h,white,.65)
+    def eye(x,y):
+        if blink:box(x,y+1,4,1,ink);return
+        box(x,y-1,3,4,ink);dot(x,y-1,white);box(x+1,y+2,2,1,cyan if dragon else gold)
+    if k in (8,18):
+        y=29-3*step
+        for d in (-1,1):
+            for j in range(18):
+                v=y+round((gait-.25)*j*.86)
+                box(35+d*(7+j),v,2,14-j//2,a if j%4 else cream)
+                box(35+d*(7+j),v,2,6-j//5,b)
+            box(34+d*4,y+12,4,3,gold)
+        oval(35,y+4,10,10,b);oval(35,y+5,7,7,cream)
+        for j in range(5):box(29+3*j,y+4+j%2*3,2,2,a)
+        oval(35,y-6,12,10,b)
+        for d in (-1,1):
+            line(35+d*10,y-16,35+d*8,y-10,a,3)
+            oval(35+d*6,y-6,5,5,cream);eye(34+d*6,y-6)
+        gem(35,y-1,2,gold,bronze)
+        for j in range(1+coat):dot(31+j*2,y+2+j%2,night)
+        if k==18:star(35,y-13);line(36,y-16,40,y-22,red,2)
+        return
+    # Tail and far limbs. Knees and hocks bend in opposition.
+    if k==0:oval(21,y+2,5,5,white)
+    else:
+        for j in range(19 if dragon else 15):
+            x=24-j
+            v=y-4+round(math.sin(j*.32+step+blink)*2)+round(j*(.93 if horse else -.46 if k in (3,6,11,18) else .38))
+            rad=(3 if horse else (5-j//4 if dragon else 4 if k in (3,11) else 2))
+            if j>11 and not dragon:rad=max(1,rad-(j-11))
+            oval(x,v,max(1,rad-1),rad,cream if j>11 and k in (3,11,13,19) else a if horse or j%6==2 else b)
+            dot(x,v-rad+1,h if not horse else b)
+            if dragon and j%3==0:line(x,v-rad,x-2,v-rad-2,h,2)
+    def legs(near):
+        for side in (-1,1):
+            x=34+side*(11 if near else 7)
+            sign=side*(1 if near else -1)
+            toe=x+gait*sign*6+(side if near else 0)
+            knee=x+(side*2 if horse or deer else side)+gait*sign*3
+            ground=47-(0 if near else 2)-max(0,step*sign)*4
+            col=b if near else a
+            line(x-2,y,knee-2,37,col,4)
+            line(knee-1,38,toe-1,ground-2,col if not horse or coat%2 else cream,3)
+            if horse or deer:
+                oval(x,y+4,3,5,col);box(knee-1,37,3,2,h if near else a);box(toe-1,ground-4,3,2,cream if coat%2 else a)
+            box(toe-1,ground-1,5,3,night if horse or deer else col)
+            if near:box(toe,ground-1,3,1,h if not horse else a)
+            if dragon or bear:
+                for j in [0,2,4]:dot(toe+j,ground+1,cream)
+    legs(False)
+    if dragon:
+        for side in [-1,1]:
+            top=6+gait*4+3*blink
+            for j in range(23):
+                x=32-j+side*3
+                v=top+abs(j-12)//2
+                end=y-4-j//4-abs(j%8-4)
+                box(x,v,1,max(1,end-v),[a,b,night][j//8])
+                box(x,v,1,2,h if side==1 else b)
+            for j in [8,15,22]:line(21+side*3,top,32-j+side*3,y-6-j//4,a,2)
+            line(20+side*3,top,18+side*3,top-1,cream,2)
+    oval(34,y,16,8 if not bear else 10,a);oval(34,y-2,16,7 if not bear else 9,b)
+    oval(25,y,8,8,b);oval(44,y,7,8,b);box(24,y-7,20,2,h)
+    if not horse:box(34,y+5,11,2,cream)
+    legs(True)
+    # Individual markings stay attached to the coat on all frames.
+    if coat==1 or k in (1,9,13,22):
+        for j in range(6):oval(22+j*3,y-2+(j%2)*3,1,1,cream if k!=13 else a)
+    if coat==2 or k in (6,12,19):
+        for j in range(4):line(22+4*j,y-7,24+4*j,y-3+j%2*4,night,2)
+    if coat==3:oval(26,y-2,6,5,cream);oval(31,y+1,4,4,cream)
+    if coat==4:oval(25,y-1,5,6,night);oval(31,y-4,4,4,night)
+    if coat==5:
+        for j in [0,1,2]:line(25+j*4,y-6,22+j*4,y+1,cream,2)
+    if horse or deer or dragon:
+        # Neck, windblown mane, jaw and tapering muzzle.
+        v=12+up+blink*3+(2 if deer else 0)
+        line(38,y-8,46,v-1,a,9);line(41,y-5,47,v,b,8);line(48,v+3,48,y-2,h,3)
+        for j in range(6 if horse or deer else 7):
+            line(48-j,v-3+j*2,40-j+gait,v-2+j*2,night,3)
+            line(45-j,v-3+j*2,39-j+gait,v-2+j*2,b if not dragon else h)
+        for j in [0,5]:line(48+j,v-2,46+j,v-7,a,3);dot(47+j,v-5,h)
+        oval(52,v,7,6,b);line(54,v-2,59,v+4,b,6)
+        oval(61,v+7,5,3,cream if coat in (1,3,5) else a);box(64,v+6,2,2,night)
+        box(60,v+9,4,1,night);box(53,v-5,5,2,h)
+        if coat%2==1:line(56,v-2,60,v+5,cream,2)
+        eye(53,v+1)
+        if horse and k!=20:
+            line(54,v+3,59,v+9,night);box(58,v+8,2,2,gold)
+            line(49,v+1,55,v+9,night);line(52,v+10,43,y+2,a)
+            line(21,y-4,13,y+4,night,3);line(13,y+4,11+step,y+15,night,3);line(14,y+2,9+step,y+13,a,2)
+        if deer:
+            for x in [47,54]:
+                line(x,v-2,x-3,v-11,gold,2);box(x-6,v-8,5,2,cream);box(x+1,v-10,2,5,cream)
+        if k==17:line(55,v-4,60,v-11,gold,2);dot(60,v-11,white)
+        if k==20:
+            for x in range(46,56,3):oval(x,v-5,3,3,cream)
+            for x in range(22,46,4):oval(x,y-7,4,3,cream)
+        if dragon:
+            for j in range(4):line(47+j,v+j,40+j,v+2+j*2,h,2)
+            line(54,v-2,48,v-10,cream,2)
+            line(48,v-3,39,v-9,gold,3);line(48,v-4,39,v-9,cream)
+            for j in range(4):gem(42+j*2,26-j*3,2,h,a)
+            gem(55,v-4,2,gold,lite);box(62,v+10,1,2,white)
+            for j in range(5):box(23+4*j,y-2+j%2*2,2,2,h)
+        return
+    v=y-6+(2 if blink else 0)
+    oval(48,v,10,9,b)
+    for x in [39,50]:
+        if bear or ram:oval(x+1,v-7,4,4,a);oval(x+1,v-7,2,2,pink)
+        else:
+            n=16 if k==0 else 9
+            line(x,v-5,x-2+gait,v-n,a,4);line(x+1,v-5,x+gait,v-n+1,pink,2)
+            box(x-1,v-6,7,4,b)
+    box(41,v-7,12,2,h);oval(54,v+4,7 if not cat else 5,4,pink if boar else cream)
+    box(58,v+1,3,3,ink);box(54,v+6,4,1,a)
+    if k==19:box(45,v-2,13,5,night);box(45,v-5,9,2,cream)
+    eye(50,v)
+    if cat:
+        for j in [0,2]:box(45,v+4+j,6,1,white)
+        for x in [44,48,52]:box(x,v-7,2,3,night)
+    if k in (3,5,11,12,13):
+        for j in range(5):line(42-j,v+4+j,39-j,v+6+j,h,2)
+        if k in (3,11):
+            for j in range(12):oval(21-j,v+1-round(j*.33),3,5 if j<9 else 3,b if j<9 else cream)
+        if k==5:line(37,v-7,43,v-8,night,3);line(37,v-6,39,v-12,night,2)
+    if k==0:oval(28,y+5,7,9,b);oval(32,y+14,6,2,h)
+    if ram:oval(42,v-3,6,6,bronze);oval(42,v-4,5,5,gold);oval(43,v-3,3,3,b);dot(42,v-3,night)
+    if boar:line(57,v+7,60,v+3,lite,2)
+    if k in [9,10,11,18,23]:star(40,v+6,cyan)
+init(72*18,52*48)
+for kind in range(24):
+    for coat in range(6):
+        for frame in range(6):
+            offset((coat%3*6+frame)*72,(kind+24*(coat//3))*52)
+            beast(kind,coat,frame);outline(72,52)
 save('pets')
+init(96,96)
+for j,metal in enumerate(['b0b8bc','84d2ec','cc89fa']):
+    for k in range(3):
+        offset(32*k,32*j)
+        line(5,25,20,10,brown,3);line(5,25,20,10,'efa559')
+        if k==1:
+            for i in range(20):
+                x=10+i;y=4+i*i//23
+                box(x,y,2,4 if i<16 else 2,metal);box(x,y,2,1,white)
+        elif k==0:
+            for i in range(10):box(16-i//2,5+i,8+i,1,metal)
+            line(14,13,23,15,white,2)
+        else:
+            for i in range(25):
+                a=4+i*.19;box(round(18+math.cos(a)*8),round(14+math.sin(a)*9),3,3,metal)
+        gem(18,10,2,gold,white);outline(32,32)
+save('field')
+
 # Race crests and modular accessories. The central 32x40 pixels match actors.png.
 init(48*8,48*7)
 colors=[cyan,white,leaf,red,gold,violet,pink,blue,bronze,navy,lite,'5df0c4']

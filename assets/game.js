@@ -319,6 +319,7 @@ function resume() {
   $("shade").hidden = true;
   $("hud").hidden = false;
   hotbar();
+  updateOrders();
   arrange();
   save();
 }
@@ -344,6 +345,7 @@ function start(n, h, j) {
   combo = 0;
   lastSwing = -9;
   prepare(p);
+  resetField();
   if (p.bill) {
     p.fine += p.bill + 18;
     p.bill = 0;
@@ -607,7 +609,8 @@ const recipes = [
 function craft() {
   page(
     "โต๊ะช่าง",
-    '<div class="recipes">' +
+    btn("เครื่องมือ", "kitPage()", false, 31) +
+      '<div class="recipes">' +
       recipes
         .map(([name, cost, k], i) =>
           card(
@@ -653,7 +656,13 @@ function consume(i) {
 function help() {
   page(
     "วิธีเล่น",
-    "<p>ลากจอยเพื่อเดิน แตะปุ่มสีทองใกล้สิ่งของ ลากปุ่มโจมตีขวาเพื่อเล็งและปล่อยเพื่อโจมตี หลบเมื่อเห็นวงแดง เวทใช้ 20 MP และฟื้นเอง</p><p>เดินเข้ากลางหมู่บ้านเพื่อปลดวาร์ป • คราฟต์ปืนกล่อมฝันในเมนูตัวละคร → เพื่อนสัตว์ • ชวนเพื่อนผ่านเมนูระบบ หากพ่ายแพ้จะกลับทางแยกและเสียไม่เกิน 8 เหรียญ</p><p>คีย์บอร์ด WASD / ลูกศร • E สำรวจ • Space ฟัน • Q เวท • Shift หลบ • I กระเป๋า • M แผนที่ • Esc ปิด</p><small>เซฟอัตโนมัติทุก 10 วินาทีและเมื่อปิดเมนู</small>",
+    "<p>" +
+      dual(
+        "กดค้างปุ่มทองหรือ E เพื่อเก็บของ ปล่อยหรือขยับเพื่อยกเลิก • ดูสูตรในกระเป๋า → เครื่องมือ",
+        "Hold gold or E to gather. Release or move to cancel. Recipes in Bag → Tools.",
+      ) +
+      "</p>" +
+      "<p>ลากจอยเพื่อเดิน แตะปุ่มสีทองใกล้สิ่งของ ลากปุ่มโจมตีขวาเพื่อเล็งและปล่อยเพื่อโจมตี หลบเมื่อเห็นวงแดง เวทใช้ 20 MP และฟื้นเอง</p><p>เดินเข้ากลางหมู่บ้านเพื่อปลดวาร์ป • คราฟต์ปืนกล่อมฝันในเมนูตัวละคร → เพื่อนสัตว์ • ชวนเพื่อนผ่านเมนูระบบ หากพ่ายแพ้จะกลับทางแยกและเสียไม่เกิน 8 เหรียญ</p><p>คีย์บอร์ด WASD / ลูกศร • E สำรวจ • Space ฟัน • Q เวท • Shift หลบ • I กระเป๋า • M แผนที่ • Esc ปิด</p><small>เซฟอัตโนมัติทุก 10 วินาทีและเมื่อปิดเมนู</small>",
   );
 }
 function train(i) {
@@ -843,6 +852,7 @@ function interact() {
   if (sleeper()) return adoptSleeping();
   let o = nearest();
   if (!o) return note("เข้าใกล้ต้นไม้ แร่ แปลงผัก หรือชาวเมือง");
+  if (fieldJob(o) >= 0) return startWork(o);
   let { type, id, i, sub } = o;
   beep(440);
   switch (type) {
@@ -898,17 +908,6 @@ function interact() {
         note("หว่านเมล็ดแล้ว");
       } else if (p.crops[id] > clock())
         note("รออีก " + Math.ceil(p.crops[id] - clock()) + " ชั่วโมงในเกม");
-      else {
-        delete p.crops[id];
-        p.rice = (p.rice || 0) + 1;
-        p.inv[4] +=
-          2 * learn(42) +
-          learn(22) +
-          (p.job === 2 ? 4 : 2) * (p.end === 2 ? 2 : 1);
-        p.inv[5]++;
-        xp(10);
-        note("เก็บข้าวและเมล็ดแล้ว");
-      }
       break;
     case "chest":
       p.loot[id] = 1e10;
@@ -917,18 +916,6 @@ function interact() {
       p.book.push(i);
       note("หีบโบราณ • 40 เหรียญ + ผลึก");
       xp(20);
-      break;
-    case "resource":
-      let delta =
-        2 +
-        (sub < 2 ? learn(20 + sub) : 0) +
-        (sub === 1 ? learn(31) : sub === 2 ? learn(32) : 0);
-      if (sharedArea())
-        sendPacket(party, { type: "collect", hero: publicHero(), id });
-      p.inv[sub] += delta;
-      p.loot[id] = clock() + 24;
-      xp(3);
-      note(items[sub] + " +" + delta);
       break;
   }
   burst(o, "#ffe080");
@@ -1004,6 +991,9 @@ function dash() {
   evade();
 }
 function resetInput() {
+  cancelWork();
+  fieldPointer = null;
+  closeOrders();
   cancelAim();
   ax = ay = 0;
   keys = {};
@@ -1011,13 +1001,17 @@ function resetInput() {
   $("knob").style.transform = "";
 }
 function takeHit(e) {
-  p.hp -= Math.max(
-    2,
-    (e.j ? 9 : 22) +
-      Math.floor(e.i / 3) -
-      2 * p.armor -
-      2 * learn(66) -
-      3 * learn(68),
+  cancelWork();
+  p.hp -= Math.ceil(
+    (wardUntil > t && !p.stay ? 0.45 : 1) *
+      Math.max(
+        2,
+        (e.j ? 9 : 22) +
+          Math.floor(e.i / 3) -
+          2 * p.armor -
+          2 * learn(66) -
+          3 * learn(68),
+      ),
   );
   blink = 0.48;
   beep(88);
@@ -1051,7 +1045,8 @@ function update(dt) {
   magic -= dt;
   roll -= dt;
   wave -= dt;
-  arc -= dt;
+  arc = Math.max(0, arc - dt);
+  streetTime += dt;
   if (!guestMode()) p.time += dt * 0.12;
   if (p.time >= 24 && !guestMode()) {
     p.time = 0;
@@ -1068,8 +1063,11 @@ function update(dt) {
       (keys.KeyW || keys.ArrowUp ? 1 : 0),
     l = Math.hypot(dx, dy);
   walking = l > 0.1;
-  if (Math.abs(dx) > 0.1) face = Math.sign(dx);
-  if (walking) facingNorth = dy < -0.2 && Math.abs(dy) > Math.abs(dx);
+  workTick(dt);
+  ranchTick(dt);
+  if (!room?.sitting && Math.abs(dx) > 0.1) face = Math.sign(dx);
+  if (walking && !room?.sitting)
+    facingNorth = dy < -0.2 && Math.abs(dy) > Math.abs(dx);
   if (!walking && t < dashUntil) dx = face;
   let speed =
     (((t < dashUntil
@@ -1171,6 +1169,13 @@ function update(dt) {
   let action = o ? labels[o.type] : "สำรวจ";
   if (!room && sleeper()) action = "รับเลี้ยง";
   if (room) action = room.sitting ? "ลุกขึ้น" : roomTarget()?.type || "สำรวจ";
+  let job = fieldJob(o);
+  if (job >= 0 && !sleeper())
+    action = gathering
+      ? Math.floor(gathering.progress * 100) + "%"
+      : job === 1 && !p.tools[1]
+        ? "เครื่องมือ"
+        : tr(actionWord(job));
   action = tr(action);
   if ($("context").textContent !== action) $("context").textContent = action;
   let hint =
@@ -1184,6 +1189,7 @@ function update(dt) {
       : room
         ? roomHint()
         : direction());
+  if (job >= 0) hint = jobHint(o, job);
   if (!room) hint = fieldHint(hint);
 
   if (party.accepted && party.friend && !guestMode() && !p.pin) {
@@ -1233,6 +1239,7 @@ function controls() {
     $("knob").style.transform = "";
   };
   aimControls();
+  bindField();
   window.onkeydown = (e) => {
     if (e.code === "Escape") {
       gameBack();
@@ -1257,6 +1264,8 @@ function controls() {
       return;
     }
     if (paused || e.repeat) return;
+    if (e.code === "KeyR") return ranchCommand(4);
+    if (e.code === "KeyC") return ordersToggle();
     if (/^Digit[0-9]$/.test(e.code)) quick((+e.code.slice(-1) + 9) % 10);
     keys[e.code] = true;
     ({
@@ -1268,7 +1277,10 @@ function controls() {
       ShiftRight: dash,
     })[e.code]?.();
   };
-  window.onkeyup = (e) => delete keys[e.code];
+  window.onkeyup = (e) => {
+    delete keys[e.code];
+    if (e.code === "KeyE") cancelWork();
+  };
   window.onblur = () => {
     resetInput();
     if (playing) save();
@@ -1528,15 +1540,28 @@ function renderObject(o) {
       }
       break;
     case "resource":
-      if (!o.sub) tree(x, y, i, o.id);
-      else if (o.sub === 1) {
+      if (!o.sub) {
+        const q = gathering?.o.id === o.id ? gathering : null;
+        tree(
+          x + (q ? Math.round(Math.sin(q.progress * 18) * q.hit) : 0),
+          y,
+          i,
+          o.id,
+        );
+        if (q?.job === 0) box(x - 3, y - 8, 2 * q.hit, 2, "#ffc777");
+        if (!p.tools[0] && !(p.twigs[o.id] > clock())) {
+          box(x + 5, y - 4, 9, 2, "#653632");
+          box(x + 11, y - 6, 2, 3, "#ecb870");
+          box(x + 12, y - 7, 4, 2, "#94d860");
+        }
+      } else if (o.sub === 1) {
         for (let j = 0; j < 3; j++) {
           let u = x - 12 + j * 6,
             v = y - 8 - (j === 1 ? 7 : 0);
           box(u, v, 11, y - v, ink);
           box(u + 1, v + 1, 8, 6, "#7c8496");
           box(u + 2, v + 1, 4, 3, "#d5e2d4");
-          box(u + 3, v + 5, 2, 3, "#56cace");
+          box(u + 3, v + 5, 2, 3, stoneVein(o) ? "#aea4a5" : "#56cace");
         }
       } else
         for (let j = -1; j < 2; j++) {
@@ -1660,7 +1685,7 @@ function draw() {
   if (encounter && !scenery)
     person(X(encounter.x), Y(encounter.y), 1, "#ffc352");
   const near = (o) =>
-    X(o.x) > -50 && Y(o.y) > -25 && X(o.x) < W + 50 && Y(o.y) < H + 110;
+    X(o.x) > -80 && Y(o.y) > -25 && X(o.x) < W + 80 && Y(o.y) < H + 110;
   let list = locals()
     .filter(near)
     .concat(
@@ -1693,10 +1718,12 @@ function draw() {
       c.restore();
       continue;
     }
+    if (o.type === "citizen" && dist(o, p) < 0.65) c.globalAlpha = 0.58;
     if (o.type) renderObject(o);
     else monster(o);
     c.restore();
   }
+  aftermath();
   drawPartner();
   if (vista) {
     x = X(vista.x);
@@ -1707,15 +1734,17 @@ function draw() {
     person(
       x,
       y +
-        (walking
-          ? Math.round(Math.sin(t * 14) * 1.6)
-          : Math.round(Math.sin(t * 3))) -
+        (walking ? Math.round(Math.sin(t * 14) * 1.6) : 0) -
         (t < dashUntil ? 4 : 0),
       p.hair,
       "#df3e3a",
       walking,
     );
-  if (!vista) combatFX(x, y);
+  if (!vista && !gathering) combatFX(x, y);
+  if (!vista) {
+    ranchArt(x, y);
+    fieldFX(x, y);
+  }
   bossHUD(list);
   battleInfo();
   if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
@@ -1726,7 +1755,7 @@ function draw() {
   motes();
   ambient();
   let focus = nearest();
-  if (focus && !vista && arc <= 0 && wave <= 0) marker(focus);
+  if (focus && !vista && !gathering && arc <= 0 && wave <= 0) marker(focus);
   if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
   if (p.weather === 1)
     for (let j = 0; j < [38, 100, 156][quality]; j++) {

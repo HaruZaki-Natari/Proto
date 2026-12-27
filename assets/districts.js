@@ -95,7 +95,7 @@ function sample(x, y) {
 const grade = (i) => (i * 3 + 2) % 4,
   radiusFor = (i) => [13.6, 15.6, 19, 23][grade(i)],
   townRace = (i) => i % 20;
-const siteIcons = [8, 13, 27, 25, 34, 32, 28, 7, 4, 35],
+const siteIcons = [8, 13, 27, 25, 34, 32, 28, 7, 4, 35, 31],
   siteNames = [
     "โรงเตี๊ยม",
     "คลังอาวุธ",
@@ -107,6 +107,7 @@ const siteIcons = [8, 13, 27, 25, 34, 32, 28, 7, 4, 35],
     "ร้านยา",
     "ยุ้งฉาง",
     "ตลาด",
+    "ร้านช่าง",
   ];
 const cityTypes = ["หมู่บ้านเล็ก", "หมู่บ้านใหญ่", "เมืองเล็ก", "เมืองหลวง"];
 function seedWorld() {
@@ -136,6 +137,7 @@ function seedWorld() {
           place(x, y);
     let plan = [
       [5, -3, 0],
+      [-9, -4, 10],
       [-5, -10, 1],
       [2, 7, 2],
       [-3, 8, 3],
@@ -224,6 +226,16 @@ function followPet(dt) {
     follower = null;
     return;
   }
+  if (follower && breathEnd > t) {
+    follower.moving = false;
+    return;
+  }
+  if (p.stay) {
+    if (!follower || follower.x !== p.stay.x || follower.y !== p.stay.y)
+      follower = { ...p.stay, left: false };
+    follower.moving = false;
+    return;
+  }
   if (!follower || dist(follower, p) > 18)
     follower = { x: p.x - 1.3 * face, y: p.y + 0.6, left: false };
   let f = follower,
@@ -246,33 +258,68 @@ function followPet(dt) {
   f.y += (goal.y - f.y) * v;
   f.left = f.x > goal.x;
 }
-function locals() {
-  let i = z(),
-    a = center(i),
-    out = scenery ? [scenery] : [];
-  if (guard) out.push(guard);
-  if (dist(p, a) > radiusFor(i) + 30) return out;
-  for (let j = 0; j < 6 + grade(i) * 4; j++) {
-    let v = p.time * 1.84 + j * 2.4 + i,
-      along = Math.sin(v) * (radiusFor(i) - 3),
-      lane = (j % 4 < 2 ? 1 : -1) * (0.55 + Math.sin(v * 0.55) * 0.36),
-      cross = j % 2;
-    let o = {
+// Each resident keeps a stretch of pavement. No time-of-day wrap or overlap culling.
+let streetTime = 0;
+const streetRoutes = new Map();
+function residents(i) {
+  if (streetRoutes.has(i)) return streetRoutes.get(i);
+  const count = 6 + grade(i) * 4;
+  const routes = Array.from({ length: count }, (_, j) => {
+    const leg = j % 4,
+      lane = j % 8 < 4 ? 1 : -1;
+    const blocks = 1 + Math.floor((count - 1 - (j % 8)) / 8);
+    const span = (radiusFor(i) - 4.4) / blocks;
+    const start = 3.1 + Math.floor(j / 8) * span;
+    const length = span - 1.1;
+    const duration = length / (0.68 + rand(i, j, 42) * 0.27) + 0.6;
+    const pause = 1.7 + rand(j, i, 22) * 3.1;
+    return {
       type: "citizen",
       id: 1000000 + i * 32 + j,
       i,
       j,
-      x: a.x + (cross ? lane : along),
-      y: a.y + (cross ? along : lane),
-      dir: Math.sign(Math.cos(v)),
-      idle: Math.abs(Math.cos(v)) < 0.28,
-      cross,
+      start,
+      length,
+      duration,
+      pause,
+      phase: rand(i, j, 71) * 2 * (duration + pause),
+      lane: lane * 0.55,
+      cross: leg % 2,
+      sign: leg < 2 ? 1 : -1,
     };
-    if (
-      Math.hypot(a.x - o.x, a.y - o.y) < 2 ||
-      out.some((b) => dist(b, o) < 0.9)
-    )
-      continue;
+  });
+  streetRoutes.set(i, routes);
+  return routes;
+}
+function locals() {
+  const i = z(),
+    a = center(i),
+    out = scenery ? [scenery] : [];
+  if (guard) out.push(guard);
+  if (dist(p, a) > radiusFor(i) + Math.hypot(W, H) / 64 + 5) return out;
+  for (const o of residents(i)) {
+    const span = o.duration + o.pause,
+      u = (streetTime + o.phase) % (2 * span),
+      v = u % span;
+    // Smooth acceleration and braking for the first and last 600 ms of each leg.
+    const left = o.duration - v,
+      ramp = 0.6,
+      cruise = o.duration - ramp;
+    const progress =
+      left <= 0
+        ? 1
+        : v < ramp
+          ? (v * v) / (2 * ramp * cruise)
+          : left < ramp
+            ? 1 - (left * left) / (2 * ramp * cruise)
+            : (v - ramp / 2) / cruise;
+    const along =
+      o.sign * (o.start + o.length * (u < span ? progress : 1 - progress));
+    o.x = a.x + (o.cross ? o.lane : along);
+    o.y = a.y + (o.cross ? along : o.lane);
+    o.dir = o.sign * (u < span ? 1 : -1);
+    o.idle = left <= 0;
+    o.pauseTime = -left;
     out.push(o);
   }
   return out;
@@ -302,10 +349,34 @@ function alertGem(x, y, n) {
 function drawCitizen(o, x, y) {
   let q = {
     ...npcLook(o.i + o.j),
+    local: true,
+    beat: o.j * 1.47,
     race: townRace(o.i),
     hat: o.guard ? 4 : o.j % 3 ? 0 : 1 + (o.i % 12),
   };
-  figure(q, x, y, !o.idle, o.dir, o.cross && o.dir < 0);
+  let talking = o.idle && dist(p, o) < 2.2;
+  figure(
+    q,
+    x,
+    y,
+    !o.idle,
+    talking ? Math.sign(p.x - o.x) || 1 : o.dir || 1,
+    !talking && o.cross && o.dir < 0,
+  );
+  if (talking && o.pauseTime > 0.25 && o.pauseTime < 1.45 && !o.guard) {
+    let sign = Math.sign(p.x - o.x) || 1,
+      wave = Math.round(Math.sin(o.pauseTime * 12) * 2);
+    box(x + sign * 10 - 2, y - 16, 5, 10, "#253653");
+    box(x + sign * 11 - 2, y - 16, 4, 8, "#a48dae");
+    box(x + sign * 12 + wave - 3, y - 20, 6, 6, ink);
+    box(
+      x + sign * 12 + wave - 2,
+      y - 19,
+      4,
+      4,
+      ["#ffdbac", "#f5ad6d", "#c57658"][q.skin],
+    );
+  }
   if (o.guard || (o.j % 3 === 1 && p.favors[o.id] !== p.day))
     alertGem(x, y - 51, o.guard ? 2 : (o.j % 4) % 3);
 }
@@ -315,7 +386,12 @@ function citizenAction(o) {
     n = 1 + ((o.j % 4) % 3);
   page(
     placeTitle(o),
-    actor({ ...npcLook(o.i + o.j), race: townRace(o.i) }) +
+    actor({
+      ...npcLook(o.i + o.j),
+      local: true,
+      beat: o.j * 1.47,
+      race: townRace(o.i),
+    }) +
       "<p>" +
       zones[o.i] +
       " · " +

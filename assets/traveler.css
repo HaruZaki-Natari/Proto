@@ -481,3 +481,107 @@
   display: grid;
   place-items: center;
 }
+#hud #orderBtn {
+  background: linear-gradient(155deg, #267676, #19324a);
+  border-color: #7ed9ca;
+}
+#hud #orders {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  right: 0;
+  top: 53px;
+  z-index: 4;
+  pointer-events: auto;
+  width: min(247px, 68%);
+  background: #10233bed;
+  border: 1px solid #74aeac;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 6px 18px #07142570;
+}
+#hud #orders[hidden] {
+  display: none;
+}
+#hud #orders button {
+  margin: 0;
+  font-size: 11px;
+  min-height: 45px;
+  line-height: 1.1;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 4px 1px;
+  border-radius: 7px;
+  background: linear-gradient(#294b60, #182f47);
+  color: #fff0cd;
+}
+#hud #orders .glyph {
+  height: 22px;
+  width: 22px;
+}
+#hud #orders button:active {
+  background: #3e7780;
+}
+#hud #orders button:disabled {
+  opacity: 0.52;
+}
+#hud #orders button:nth-child(n + 6):not(:disabled) {
+  color: #92f4dd;
+}
+#hud #context {
+  max-width: 96%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(10px, 2.5vmin, 12px);
+}
+#hud #orderName {
+  font-size: 10px;
+}
+#panel .fieldIcon {
+  display: inline-block;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: url(field.png) no-repeat;
+  background-size: 300% 300%;
+  image-rendering: pixelated;
+}
+#panel .outfitting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 9px;
+  border: 1px solid #56839e;
+  background: linear-gradient(105deg, #253e52, #111e32);
+  padding: 12px;
+  margin: 12px 0;
+}
+#panel .outfitting .fieldIcon {
+  width: 64px;
+  height: 64px;
+}
+#panel .fitting .stage {
+  width: min(100%, 330px);
+  margin: auto;
+  height: clamp(155px, 44dvh, 278px);
+}
+@media (max-width: 533px) {
+  #hud #orders {
+    top: calc(min(24vw, 100px) + 57px);
+    width: 235px;
+  }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  #hud #orders {
+    right: calc(25% - 33px);
+    top: 47px;
+    width: 210px;
+  }
+  #hud #orders button {
+    min-height: 39px;
+  }
+}

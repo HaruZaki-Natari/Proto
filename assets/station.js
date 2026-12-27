@@ -18,7 +18,7 @@ function titleScreen() {
   let open = slots.find((i) => !load(i));
   page(
     "",
-    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.7</p></div><div class="homeActions">' +
+    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.8</p></div><div class="homeActions">' +
       (frontHero
         ? card(
             actor(frontHero),
@@ -279,7 +279,7 @@ function readBackup(data) {
     hair: 3,
     cut: 3,
     skin: 2,
-    outfit: 5,
+    outfit: outfits.length - 1,
     weapon: 4,
     weather: 2,
     race: 19,
@@ -299,7 +299,10 @@ function readBackup(data) {
       s.hot.every(
         (n) =>
           n === null ||
-          [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(n),
+          [
+            0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+            21,
+          ].includes(n),
       ) &&
       s.skill.length === 3 &&
       s.inv.length > 0,
@@ -358,12 +361,13 @@ function readBackup(data) {
   if ("pets" in s) {
     check(
       Array.isArray(s.pets) &&
-        s.pets.length <= species.length &&
+        s.pets.length <= species.length * 6 &&
         s.pets.every(
           (a) =>
             a &&
             int(a.kind, species.length - 1) &&
             typeof a.name === "string" &&
+            (a.coat == null || int(a.coat, 5)) &&
             int(a.bond, 10),
         ),
     );
@@ -372,6 +376,30 @@ function readBackup(data) {
         (!s.riding || mounts.includes(s.pets[s.buddy]?.kind)),
     );
   }
+  if ("stone" in s) check(int(s.stone, Number.MAX_SAFE_INTEGER));
+  if ("tools" in s)
+    check(
+      Array.isArray(s.tools) &&
+        s.tools.length === 3 &&
+        s.tools.every((t) => int(t, 3)),
+    );
+  if ("suits" in s)
+    check(
+      Array.isArray(s.suits) &&
+        s.suits.length <= outfits.length - 6 &&
+        s.suits.every((i) => int(i, outfits.length - 1, 6)),
+    );
+  if ("twigs" in s)
+    check(
+      s.twigs &&
+        typeof s.twigs === "object" &&
+        !Array.isArray(s.twigs) &&
+        Object.entries(s.twigs).every(
+          ([id, until]) => int(+id, N * N - 1) && Number.isFinite(until),
+        ),
+    );
+  if ("stay" in s && s.stay != null)
+    check(point(s.stay) && !!s.pets?.[s.buddy] && !s.riding);
   if ("closet" in s)
     check(
       Array.isArray(s.closet) &&
@@ -439,7 +467,7 @@ function titleArt() {
     box(x - 38, y, 76, 12, "#26223c");
     figure(frontHero, x, y);
     let a = frontHero.pets?.[frontHero.buddy];
-    if (a) spritePet(a.kind, x - 27, y, false);
+    if (a) spritePet(a.kind, x - 42, y, false, false, false, a.coat, true);
   }
 }
 // The lakeside is seen from the last train, scenic stops, and the title screen.

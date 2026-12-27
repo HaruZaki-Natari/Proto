@@ -63,6 +63,11 @@ function chooseSpell(j) {
 }
 function prepare(s) {
   initExpedition(s);
+  s.tools ??= [0, 0, 0];
+  s.stone ??= 0;
+  s.twigs ??= {};
+  s.suits ??= [];
+  s.pets.forEach((a) => (a.coat ??= 0));
   s.name ||= "ฮารุ";
   s.cut ??= 0;
   s.skin ??= 0;
@@ -127,6 +132,7 @@ function aimControls() {
   }
   b.onpointerdown = (e) => {
     if (paused || room || aim) return;
+    cancelWork();
     b.setPointerCapture(e.pointerId);
     if (p.mode) {
       held = true;
@@ -167,6 +173,7 @@ function charge() {
 function attack(angle = null, power = 0) {
   if (room || paused || cd > 0) return;
 
+  cancelWork();
   if (p.dartMode) return fireDart(angle);
   let w = p.weapon;
   cd = [0.34, 0.48, 0.76, 0.5, 0.27 - 0.05 * learn(71)][w];
@@ -193,7 +200,7 @@ function attack(angle = null, power = 0) {
       (w === 4 ? 0 : (p.sword + (p.job === 0 ? 1 : 0)) * 5) +
       p.level +
       p.skill[2] * 3 +
-      (p.pet ? 5 : 0) +
+      (p.pet && !p.stay ? 5 : 0) +
       (p.end === 3 ? 10 : 0)) *
       (1 + power * 1.65) *
       (learn(2) && combo % 3 === 0 ? 2 : 1),
@@ -239,6 +246,7 @@ function castMagic() {
 
   if (p.magicLocked) return note("ปลดล็อกเวทเมื่อทำเควสชาวเมืองสำเร็จ หรือถึง Lv.2");
   if (magic > 0 || p.mp < cost) return;
+  cancelWork();
   p.mp -= cost;
   magic = 1.15;
   wave = 0.46;
@@ -263,6 +271,7 @@ function castMagic() {
 }
 function evade() {
   if (room || paused || roll > 0) return;
+  cancelWork();
   roll = 1.42 - 0.19 * learn(50) - 0.5 * learn(6);
   blink = 0.28 + 0.24 * learn(7);
   dashUntil = t + 0.18 + 0.05 * learn(51) + 0.07 * learn(5);
@@ -730,8 +739,11 @@ function wildlife() {
         sy: b,
         i: zone(a, b),
         j: 8,
+        coat: Math.floor(rand(a, b, 31) * 6),
         kind: beast
-          ? fauna(zone(a, b))[Math.floor(rand(a, b, 1) * 5)]
+          ? fauna(zone(a, b))[
+              Math.floor(rand(a, b, 1) * fauna(zone(a, b)).length)
+            ]
           : [0, 1, 2, 3, 4, 5, 7, 8, 9][Math.floor(rand(a, b, 1) * 9)],
         beast,
         hp,
@@ -743,12 +755,23 @@ function wildlife() {
     }
 }
 function wander(e, d, dt) {
-  let angle = d < 3 ? Math.atan2(e.y - p.y, e.x - p.x) : t * 0.65 + e.sx;
-  let v = dt * (d < 3 ? 1.52 : 0.48);
-  if (dist(e, { x: e.sx, y: e.sy }) > 6)
-    angle = Math.atan2(e.sy - e.y, e.sx - e.x);
-  e.x = clamp(e.x + Math.cos(angle) * v, 0.4, N - 0.4);
-  e.y = clamp(e.y + Math.sin(angle) * v, 0.4, N - 0.4);
+  const home = Math.hypot(e.sx - e.x, e.sy - e.y),
+    flee = d < 2.7 && home < 5.7;
+  const phase = t + e.sx * 0.4 + e.sy * 0.14;
+  e.moving = flee || home > 5.9 || phase % 6 < 3.45;
+  if (!e.moving) return;
+  const angle =
+    home > 5.6
+      ? Math.atan2(e.sy - e.y, e.sx - e.x)
+      : flee
+        ? Math.atan2(e.y - p.y, e.x - p.x)
+        : Math.floor(phase / 6) * 1.88 + e.sx;
+  const v = dt * (flee ? 1.84 : 0.63),
+    ux = Math.cos(angle),
+    uy = Math.sin(angle);
+  if (Math.abs(ux) > 0.05) e.left = ux < 0;
+  e.x = clamp(e.x + ux * v, 0.4, N - 0.4);
+  e.y = clamp(e.y + uy * v, 0.4, N - 0.4);
 }
 function demon(e, x, y) {
   let k = e.kind,

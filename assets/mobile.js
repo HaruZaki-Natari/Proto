@@ -15,6 +15,7 @@ const pads = [
   "radar",
   "bagBtn",
   "questBtn",
+  "orderBtn",
 ];
 function layout(w, h) {
   let d = clamp(Math.min(w / 5.8, h / 5.4), 44, 62),
@@ -31,6 +32,7 @@ function layout(w, h) {
     ...[1, 2].map((i) =>
       w < 510 ? [w - 51 * i, m + 6, s] : [w - m - 52 * i, 0, s],
     ),
+    w < 510 ? [w - 153, m + 6, s] : [w - m - 156, 0, s],
   ];
 }
 function arrange() {
@@ -108,6 +110,7 @@ function mobile() {
     magicBtn: 29,
     bagBtn: 18,
     questBtn: 19,
+    orderBtn: 28,
   };
   for (let id of pads) {
     let el = $(id);

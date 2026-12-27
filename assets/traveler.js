@@ -45,7 +45,7 @@ function actor(o, cls = "") {
     ";background-position:" +
     (headCol(o) / 47) * 100 +
     "% " +
-    (((o.outfit || 0) * 6) / 35) * 100 +
+    (((o.outfit || 0) * 6) / (outfits.length * 6 - 1)) * 100 +
     '%">' +
     adorn(o)
       .map(
@@ -75,43 +75,88 @@ function figure(
     b = $("crests");
   if (!a.naturalWidth && !a.width) return;
   const [sx, sy] = proportions(o);
+  const mounted = !room && !seated && (o === p ? p.riding : o.ride >= 0);
+  const working = o === p ? gathering : o.work;
   let pose =
     (north ? 3 : 0) +
-    (walk && !seated
-      ? [0, 1, 0, 2][Math.floor(t * (dashing ? 16 : 9)) % 4]
+    (walk && !seated && !mounted
+      ? [0, 1, 0, 2][
+          Math.floor((t + (o.beat || 0)) * (dashing ? 16 : o.local ? 4.5 : 9)) %
+            4
+        ]
       : 0);
   c.save();
   c.translate(Math.round(x), Math.round(y));
   c.scale(dir * sx, sy);
-  if (dashing) c.rotate(0.34);
-  else if (attackPose) c.rotate(0.14 * Math.sin(attackPose * 14));
-  let bob = !walk && Math.sin(t * 2.6 + o.hair) > 0.45 ? -1 : 0;
-  if ([12, 16].includes(o.race) && !seated)
-    bob -= 3 + Math.round(Math.sin(t * 3) * 2);
-  c.translate(0, bob + (seated ? 3 : 0));
-  if (o.race === 16) c.globalAlpha *= 0.77;
-  c.drawImage(
-    a,
-    headCol(o) * 32,
-    (o.outfit * 6 + pose) * 40,
-    32,
-    seated ? 32 : 40,
-    -16,
-    -37,
-    32,
-    seated ? 32 : 40,
+  if (working && !seated) {
+    let bend = jobSwing(working.job, working.progress);
+    c.rotate(bend * (working.job >= 2 ? 0.28 : 0.12));
+    c.scale(1, 1 - bend * (working.job >= 2 ? 0.23 : 0.05));
+  } else if (dashing) c.rotate(0.34);
+  else if (attackPose > 0) c.rotate(0.14 * Math.sin(attackPose * 14));
+  const phase = (o.beat || 0) + (o.hair || 0) * 0.71,
+    idle =
+      !o.mannequin &&
+      !working &&
+      !mounted &&
+      !walk &&
+      !seated &&
+      !(attackPose > 0) &&
+      !dashing;
+  const breath = idle && Math.sin(t * 1.9 + phase) > 0.32 ? -1 : 0;
+  const hovering = [12, 16].includes(o.race) && !seated && !mounted;
+  c.translate(
+    0,
+    seated ? 3 : hovering ? -3 - Math.round(Math.sin(t * 3) * 2) : 0,
   );
+  if (o.race === 16) c.globalAlpha *= 0.77;
+  const tx = headCol(o) * 32,
+    ty = (o.outfit * 6 + pose) * 40;
+  if (mounted) {
+    c.drawImage(a, tx, ty, 32, 32, -16, -33, 32, 32);
+    box(-5, -2, 10, 5, ink);
+    box(-4, -1, 8, 3, "#405277");
+    box(0, 2, 5, 6, ink);
+    box(1, 2, 3, 5, "#783b35");
+    box(0, 6, 8, 3, ink);
+    box(1, 6, 5, 1, "#da9058");
+    box(0, 9, 7, 1, "#ffc366");
+    c.translate(0, 4);
+  } else if (breath) {
+    // Lift shoulders just one pixel, with boots kept in their original rows.
+    c.drawImage(a, tx, ty + 29, 32, 11, -16, -8, 32, 11);
+    c.drawImage(a, tx, ty, 32, 30, -16, -38, 32, 30);
+  } else
+    c.drawImage(
+      a,
+      tx,
+      ty,
+      32,
+      seated ? 32 : 40,
+      -16,
+      -37,
+      32,
+      seated ? 32 : 40,
+    );
+  c.translate(0, breath);
   if (seated)
     for (let j of [-5, 2]) {
       box(j, -6, 5, 5, "#364061");
       box(j, -2, 5, 5, ink);
       box(j, -2, 4, 3, "#b96645");
     }
-  if (!north && (t + (o.hair || 0) * 0.74) % 4.5 < 0.12)
+  if (!o.mannequin && !north && (t + phase) % 4.5 < 0.12)
     for (let i of [-5, 3]) {
       box(i, -22, 3, 4, ["#ffdbac", "#f5ad6d", "#c57658"][o.skin || 0]);
       box(i, -20, 3, 1, ink);
     }
+  else if (idle && !north && (t + phase) % 10.7 > 9.5) {
+    // A glance, without moving the body or shifting its shadow.
+    for (let i of [-5, 3]) {
+      box(i, -21, 1, 2, "#f8ebcb");
+      box(i + 2, -21, 1, 2, ink);
+    }
+  }
   if (b.naturalWidth || b.width)
     for (const n of adorn(o))
       c.drawImage(
@@ -165,7 +210,13 @@ function atelier(edit) {
             name,
             "chooseLook('" + key + "'," + i + "," + edit + ")",
             o[key] === i,
-            lock ? (i === 4 ? "รถด่วน 7 ตอน" : "ครัวรถไฟ 3 วัน") : "",
+            lock
+              ? i === 4
+                ? "รถด่วน 7 ตอน"
+                : i === 5
+                  ? "ครัวรถไฟ 3 วัน"
+                  : "ร้านผ้า"
+              : "",
             lock,
           );
         })
@@ -214,7 +265,15 @@ function atelier(edit) {
               "ชุดเดินทาง",
               "outfit",
               edit ? outfits : outfits.slice(0, 4),
-            ) + (edit ? accessoryRack(o) : "")
+            ) +
+            (edit
+              ? btn(
+                  dual("หาร้านผ้า", "Find tailor"),
+                  "look=null;locateStall(2)",
+                  false,
+                  37,
+                ) + accessoryRack(o)
+              : "")
           : choices("พรสวรรค์", "job", jobs) +
             '<p class="talent">' +
             jobTips[o.job] +
@@ -282,6 +341,12 @@ const hotNames = [
   "ตกปลา",
   "ก่อสร้าง",
   "ผังทักษะ",
+  "รอหรือเรียก",
+  "ขึ้นลง",
+  "เร่งฝีเท้า",
+  "พลังคู่หู",
+  "ดมกลิ่น",
+  "เครื่องมือ",
 ];
 const slotNameFor = (v) =>
   v == null ? "ว่าง" : v <= 4 ? weapons[v] : v < 9 ? items[v] : hotNames[v - 9];
@@ -292,7 +357,7 @@ const hotIcon = (v) =>
       ? 13 + v
       : v < 9
         ? v
-        : [16, 28, 37, 15, 22, 32, 25][v - 9];
+        : [16, 28, 37, 15, 22, 32, 25, 36, 30, 30, 21, 37, 31][v - 9];
 function quick(i) {
   if (editing || paused) return;
   const v = p.hot[i];
@@ -311,6 +376,7 @@ function quick(i) {
       () => (nearest()?.type === "fish" ? interact() : findNearby(3)),
       () => (room ? decorate() : buildPage()),
       () => skillBook(),
+      ...[3, 4, 5, 6, 7, 1].map((n) => () => ranchCommand(n)),
     ][v - 9]();
   } else if (take([[v, 1]])) {
     p.hp = Math.min(maxhp(), p.hp + (v === 7 ? 55 : 90));
@@ -390,7 +456,25 @@ function slotBar(i) {
       " · " +
       slotNameFor(p.hot[i]) +
       '</h3><div class="tiles">' +
-      [...p.unlocked, 7, 8, 9, 10, 11, 12, 13, 14, 15, null]
+      [
+        ...p.unlocked,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        null,
+      ]
         .map((v) =>
           card(
             glyph(hotIcon(v)),

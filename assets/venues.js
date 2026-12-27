@@ -69,6 +69,7 @@ function chase(dt) {
       id: -3,
     };
   let d = dist(p, guard);
+  guard.idle = d < 0.68;
   if (d < 0.68) {
     if (t > (guard.next || 0)) {
       guard.next = t + 3;
@@ -121,7 +122,7 @@ function roomProps() {
     [
       "สั่งอาหาร",
       "จ่ายเงิน",
-      "ลองชุด",
+      "เครื่องประดับ",
       "เรียนวิชา",
       "",
       "",
@@ -129,6 +130,7 @@ function roomProps() {
       "ร้านยา",
       "ยุ้งฉาง",
       "ตลาด",
+      "ร้านช่าง",
     ][sub],
     "counter",
   );
@@ -138,12 +140,27 @@ function roomProps() {
     for (let x of [3 - (i % 3) * 0.17, 10.5 + (i % 4) * 0.12])
       for (let y of [5.4 + (i % 3) * 0.15, 7.9 + (i % 2) * 0.2])
         put(x, y, "นั่ง", "seat");
+  } else if (sub === 10) {
+    for (let j = 0; j < 6; j++)
+      put(
+        [2.4, 4.8, 10.6][j % 3],
+        j < 3 ? 5.1 : 7.75,
+        implementsList[j % 3],
+        "tool",
+        j,
+      );
   } else if (sub === 1) {
     for (let j = 0; j < 8; j++)
       put([1.5, 4.6, 9.4, 12.5][j % 4], j < 4 ? 5 : 7.7, "หยิบ", "rack", j);
   } else if (sub === 2) {
-    for (let j = 0; j < 6; j++)
-      put([2.4, 5, 10.8][j % 3], j < 3 ? 5 : 7.6, "ลองชุด", "style", j);
+    for (let j = 0; j < 8; j++)
+      put(
+        [1.65, 4.6, 9.4, 12.35][j % 4],
+        j < 4 ? 5 : 7.65,
+        j < 4 ? "ลองชุด" : "เครื่องประดับ",
+        j < 4 ? "suit" : "style",
+        j % 4,
+      );
   } else
     for (let j = 0; j < 4; j++)
       put(
@@ -186,6 +203,10 @@ function venueAction(a) {
       return checkout();
     case "rack":
       return inspectRack(a.n);
+    case "tool":
+      return kitPage(a.n % 3);
+    case "suit":
+      return trySuit(a.n);
     case "style":
       return styles(a.n);
     case "counter":
@@ -200,6 +221,7 @@ function venueAction(a) {
         () => stock(7),
         () => stock(5),
         shop,
+        kitPage,
       ][sub]();
   }
 }
@@ -323,6 +345,56 @@ function settle() {
   if (q.arm) keepWeapon(q.n, q.rack);
   if (q.arm || q.eaten) room.order = null;
   resume();
+}
+function suitAt(j) {
+  return 6 + ((room.site.i * 3 + j * 7) % 10);
+}
+function suitPrice(n) {
+  return 26 + (n - 6) * 4;
+}
+function trySuit(j) {
+  const n = suitAt(j),
+    owned = ownsLook(n);
+  page(
+    tr(siteNames[2]) + " · " + p.gold + " ●",
+    '<div class="fitting">' +
+      stage({ ...p, outfit: n }) +
+      "</div>" +
+      "<p>" +
+      tr(zones[room.site.i]) +
+      " · " +
+      tr(outfits[n]) +
+      "</p>" +
+      btn(
+        owned
+          ? "สวมใส่"
+          : dual("ซื้อแล้วสวม", "Buy & wear") + " · " + suitPrice(n) + " ●",
+        "purchaseSuit(" + j + ",true)",
+        true,
+        27,
+      ) +
+      (owned
+        ? ""
+        : btn(
+            dual("ซื้อเก็บ", "Buy for wardrobe"),
+            "purchaseSuit(" + j + ",false)",
+            false,
+            18,
+          )) +
+      btn("กลับ", "resume()", false, 30),
+  );
+}
+function purchaseSuit(j, wear) {
+  if (room?.site?.sub !== 2 || !Number.isInteger(j) || j < 0 || j > 3) return;
+  const n = suitAt(j);
+  if (!ownsLook(n)) {
+    if (!pay(suitPrice(n))) return;
+    p.suits.push(n);
+  }
+  if (wear) p.outfit = n;
+  beep(758);
+  resume();
+  note(tr(outfits[n]) + " ✓");
 }
 function styleID(j) {
   return 1 + (j % 3) * 12 + ((room.site.i + Math.floor(j / 3) * 5) % 12);
@@ -703,6 +775,37 @@ function renderSite() {
   for (let j = 0; j < 10; j++)
     for (let d of [-1, 1]) box(x + 222 + d * 26, y + 18 + j * 31, 4, 5, trim);
   shopDetails(o, i);
+  if (sub === 10) {
+    for (let n = 0; n < 5; n++) {
+      const xx = X(7.75 + n * 1.15),
+        yy = Y(0);
+      box(xx - 11, yy - 43, 22, 39, ink);
+      box(xx - 10, yy - 42, 20, 37, "#784736");
+      box(xx - 9, yy - 41, 18, 2, trim);
+      toolArt(
+        (n + i) % 3,
+        1 + (n % 3),
+        xx,
+        yy - 19,
+        n % 2 ? 0.36 : -0.36,
+        0.82,
+      );
+    }
+    let sx = X(7),
+      sy = Y(1);
+    prop(16, sx, sy, 1.38);
+    if (quality) glow(sx, sy - 16, 44 + Math.sin(t * 10) * 4, "#f5973777");
+    for (let j = 0; j < 8; j++) {
+      let time = (t * 0.7 + j * 0.22) % 1;
+      box(
+        sx + Math.sin(j * 26 + time) * 11,
+        sy - 20 - time * 28,
+        2,
+        2,
+        "#ffd478",
+      );
+    }
+  }
   if ([4, 5].includes(sub)) {
     decorArt({ x: 9, y: 2, n: l ? 18 : 20 });
     decorArt({ x: 5, y: 7, n: l ? 10 : 4 });
@@ -731,10 +834,32 @@ function renderSite() {
       decorArt(a);
       continue;
     }
+    if (a.k === "tool") {
+      prop(19, u, v, 1.15);
+      toolArt(a.n % 3, a.n < 3 ? 1 : 3, u, v - 26, -0.55);
+      continue;
+    }
+    if (a.k === "suit") {
+      const n = suitAt(a.n);
+      oval(u, v + 2, 21, 6, ink);
+      box(u - 16, v - 2, 32, 5, "#95553f");
+      box(u - 16, v - 2, 32, 2, trim);
+      figure(
+        { ...npcLook(o.i + a.n), race: 0, outfit: n, mannequin: true },
+        u,
+        v - 3,
+      );
+      box(u - 11, v + 2, 23, 10, ink);
+      c.fillStyle = ownsLook(n) ? "#88ffce" : "#ffdd96";
+      c.font = "bold 8px sans-serif";
+      c.fillText(ownsLook(n) ? "✓" : suitPrice(n) + "G", u - 8, v + 10);
+      continue;
+    }
     if (a.k === "style") {
       figure(
         {
           ...npcLook(o.i + a.n),
+          mannequin: true,
           race: townRace(o.i),
           [["hat", "scarf", "back"][a.n % 3]]: ((styleID(a.n) - 1) % 12) + 1,
         },
@@ -750,7 +875,8 @@ function renderSite() {
         v - 17,
       );
     if (sub === 6 && a.y > 4) {
-      spritePet(fauna(o.i)[a.n], u, v, false);
+      let k = fauna(o.i)[a.n];
+      spritePet(k, u, v, false, false, false, penCoat(k), true);
       continue;
     }
     oval(u, v + 2, 21, 5, "#130c244f");
