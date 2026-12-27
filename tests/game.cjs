@@ -20,6 +20,7 @@ global.innerWidth = 960;
 global.innerHeight = 540;
 global.requestAnimationFrame = noop;
 vm.runInThisContext(fs.readFileSync("assets/mobile.js", "utf8"));
+vm.runInThisContext(fs.readFileSync("assets/frontier.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/game.js", "utf8"));
 start(1, 0, 0);
 stopFilm();
@@ -45,6 +46,7 @@ t = fishStart + 1.57 / 3.3;
 catchFish();
 assert.equal(p.inv[3], 1);
 reach("chest");
+p.inv[6]++;
 assert.equal(p.book.length, 1);
 equip(3);
 assert.equal(p.weapon, 3);
@@ -125,8 +127,8 @@ assert.equal(load(3), null);
 console.log(
   "PASS: harvesting, fishing, trade, crafting, weapons, 16 quests, 16 bosses, 48 maze floors, 3 endings, save isolation",
 );
-assert.equal(N, 384);
-assert.equal(camps.length, 64);
+assert.equal(N, 640);
+assert.equal(camps.length, 144);
 let old = migrate({
   x: 36.5,
   y: 36.5,
@@ -134,7 +136,7 @@ let old = migrate({
   loot: {},
   crops: {},
 });
-assert.equal(old.x, center(5).x);
+assert.equal(old.x, 144.5);
 assert.equal(old.build[144 * 384 + 144], 1);
 assert.equal(migrate(old).x, 144.5);
 reach("house");
@@ -188,4 +190,81 @@ for (let j of [1, 4.95, 6, 10, 13.2]) {
 assert.equal(film, null);
 console.log(
   "PASS: migration, camps, home upgrades, storage, 7 mobile layouts, opening",
+);
+start(3, 1, 1);
+stopFilm();
+resume();
+assert.equal(p.weapon, 4);
+assert.deepEqual(p.unlocked, [4]);
+assert.equal(newRegion(old).x, 240.5);
+assert.equal(old.build[240 * N + 240], 1);
+assert.ok(units.some((e) => e.beast));
+assert.equal(objects.filter((a) => a.type === "obelisk").length, 16);
+let animalTest = units.find((e) => e.beast);
+p.x = animalTest.x - 1;
+p.y = animalTest.y;
+cd = 0;
+attack(Math.PI, 1);
+assert.equal(animalTest.hp, animalTest.max);
+cd = 0;
+attack(0, 1);
+assert.equal(p.hunted, 1);
+assert.equal(p.inv[11], 1);
+let goldBefore = p.gold;
+p.gold = 500;
+let free = false;
+for (let y = 200; y < 250 && !free; y++)
+  for (let x = 200; x < 250 && !free; x++) {
+    survey = { x, y, w: 4, h: 3 };
+    if (
+      Array.from({ length: 12 }, (_, i) =>
+        freeLand(x + (i % 4), y + Math.floor(i / 4)),
+      ).every(Boolean)
+    )
+      free = true;
+  }
+assert.ok(free);
+buyLand();
+assert.equal(p.gold, 476);
+buyLand();
+assert.equal(p.plots.length, 1);
+assert.equal(p.gold, 476);
+p.x = survey.x + 0.5;
+p.y = survey.y + 0.5;
+p.inv[0] = 12;
+p.inv[1] = 5;
+cabin();
+assert.ok(p.plots[0].home);
+assert.equal(nearest().type, "house");
+save();
+start(3);
+assert.equal(p.plots.length, 1);
+assert.equal(p.version, 3);
+p.stars = 30;
+unlock(2);
+assert.equal(learn(2), 0);
+for (let i = 0; i < 30; i++) unlock(i);
+assert.equal(p.nodes.length, 30);
+resume();
+meet(0);
+assert.equal(units.filter((e) => e.bandit).length, 2);
+strike(4, 1000);
+roadEvents(0.1, 0);
+assert.equal(p.rescued, 1);
+p.fish = 2;
+claimJob(0);
+claimJob(1);
+assert.equal(p.jobs[1], 1);
+let coins = p.gold;
+claimJob(1);
+assert.equal(p.gold, coins);
+resume();
+p.weapon = 3;
+cd = 0;
+attack(0, 1);
+assert.equal(shots.length, 3);
+assert.ok(shots[0].blast);
+skyline();
+console.log(
+  "PASS: fists, directed charge, hunt drops, 30 talents, rescue, job rewards, migration, deeds, construction, triple shot",
 );

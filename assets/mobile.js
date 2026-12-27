@@ -47,6 +47,7 @@ function arrange() {
       positions = {};
     }
   }
+  beltLayout();
   layout(w, h).forEach(([x, y, size], i) => {
     let id = pads[i],
       v = positions[id],
@@ -99,6 +100,7 @@ function endEdit() {
 }
 function mobile() {
   if (!document.querySelector) return;
+  dragBelt();
   const icons = {
     hit: "M3 21L9 15M4 12L12 20M8 14L18 3L22 2L21 7L10 17",
     use: "M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z",
@@ -175,7 +177,7 @@ function migrate(s) {
   for (let k of ["build", "loot", "crops"])
     s[k] = Object.fromEntries(
       Object.entries(s[k]).map(([id, v]) => [
-        shift(id % 96) + shift(Math.floor(id / 96)) * N,
+        shift(id % 96) + shift(Math.floor(id / 96)) * 384,
         v,
       ]),
     );
@@ -249,6 +251,7 @@ function radar(full = false) {
     for (let i = 0; i < 16; i++)
       dot(center(i), p.vis.includes(i) ? "#fff1ba" : "#8d8f9c", 4);
     for (let a of camps) dot(a, "#ffad53", 1);
+    for (let a of p.plots) dot(a, "#ffe75e", 3);
   } else {
     for (let a of localObjects(17).concat(built()))
       if (active(a) && a.type !== "resource" && a.type !== "farm")
@@ -552,7 +555,10 @@ function cinema() {
   if (u >= 13) return stopFilm();
   let line = "";
   if (u < 5.2) {
-    line = u < 3 ? "คืนนั้น ฉันแค่กำลังเดินกลับบ้าน…" : "เสียงแตรดังขึ้น รถคันนั้นพุ่งตรงมาชนฉัน";
+    line =
+      u < 3
+        ? "คืนนั้น ฉันแค่กำลังเดินกลับบ้าน…"
+        : "เสียงแตรดังขึ้น ทรัคคุง! ทำไมต้องเป็นฉันด้วย?!";
     box(0, 0, W, H, "#18233e");
     for (let i = 0; i < W; i += 39) {
       let b = H * 0.1 + rand(i, 2) * H * 0.22;
@@ -576,17 +582,7 @@ function cinema() {
       glow(a, y - 97, 57, "#ffc17180");
       box(a - 4, y - 21, 11, 61, "#fac77933");
     }
-    person(x, y - 30 + u * 8, p.hair, "#da5241", true);
-    let a = x - (5.1 - u) * W * 0.52;
-    box(a - 97, y - 19, 96, 25, "#d65a52");
-    box(a - 76, y - 34, 51, 17, "#a4404a");
-    box(a - 71, y - 31, 41, 13, "#76a4bd");
-    for (let v of [a - 78, a - 18]) {
-      oval(v, y + 5, 9, 9, ink);
-      oval(v, y + 5, 4, 4, "#94a9ba");
-    }
-    box(a - 6, y - 15, 8, 7, "#fff5b8");
-    glow(a + 19, y - 12, 60, "#fff59ccc");
+    truck(x, y, u);
     for (let i = 0; i < 92; i++)
       box((i * 79) % W, (i * 47 + t * 160) % H, 1, 6, "#a6cef87a");
     if (u > 4.88 && !film.horn) {

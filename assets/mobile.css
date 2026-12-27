@@ -260,3 +260,157 @@
 #panel button {
   max-width: 100%;
 }
+#belt {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+#belt button {
+  min-width: 46px;
+  height: 45px;
+  padding: 3px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+#hud #hint {
+  bottom: 57px;
+}
+#hud.editing #belt {
+  display: none;
+}
+#hud[data-style="1"] button.move {
+  border-radius: 12px !important;
+}
+#hud[data-style="2"] button.move {
+  opacity: 0.59;
+}
+#reticle {
+  position: absolute;
+  inset: 21%;
+  border: 2px solid #ffefab;
+  background: #ffd68566;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#parcel {
+  position: static;
+  display: block;
+  width: min(300px, 100%);
+  height: auto;
+  margin: 6px auto;
+  touch-action: manipulation;
+}
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.nodes button {
+  padding: 4px;
+  margin: 0 !important;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.task {
+  background: #071c304d;
+  border-left: 2px solid #c99d56;
+  padding: 8px;
+  margin-bottom: 7px;
+}
+h3 {
+  color: #b7f3db;
+  margin: 12px 0 6px;
+  font-size: 15px;
+}
+#panel.intro {
+  background: linear-gradient(#141637cc, #12213be8);
+  border: 1px solid #ffdfa480;
+  box-shadow: 0 8px 45px #10132d88;
+  border-radius: 26px;
+  width: min(355px, 94vw);
+}
+#panel.intro h1 {
+  letter-spacing: 2px;
+  font-size: clamp(24px, 7vw, 38px);
+}
+#panel.intro button {
+  min-width: 67%;
+  border-color: #d9b37887;
+}
+#shade:has(.intro) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (max-width: 555px) {
+  #belt {
+    bottom: 145px;
+  }
+  #hud #hint {
+    bottom: 197px;
+  }
+}
+@media (max-height: 400px) {
+  #panel.intro {
+    padding: 7px;
+  }
+  #panel.intro button {
+    margin: 2px;
+    min-height: 40px;
+  }
+  #panel.intro p {
+    margin: 0;
+  }
+  #panel.intro h1 {
+    margin: 0;
+    font-size: 25px;
+  }
+  #panel.intro br:last-of-type {
+    display: none;
+  }
+}
+#belt button {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  line-height: 1.2;
+  padding: 0;
+  font-size: 12px;
+  box-shadow:
+    inset 0 0 0 2px #f7daa333,
+    0 2px #132135;
+}
+#hud.editing #belt {
+  display: flex;
+  outline: 2px dashed #ffe198;
+  touch-action: none;
+}
+#hud.editing #belt button {
+  pointer-events: none;
+}
+#hud.editing #belt.selected {
+  outline-color: #64ffdf;
+}
+#hud.editing #editor small {
+  display: none;
+}
+#hud.editing #editor {
+  top: 40%;
+  font-size: 12px;
+  padding: 4px;
+}
+#panel button {
+  background-image: linear-gradient(170deg, #ffffff10, #070a200c);
+  border-radius: 12px;
+}
+#panel h2 {
+  letter-spacing: 0.2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ffcf7844;
+}
+#panel button:active {
+  filter: brightness(1.25);
+}
