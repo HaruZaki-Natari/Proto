@@ -1,0 +1,992 @@
+/* Aetherfall • midnight enamel, parchment and brass */
+:root {
+  --paper: #fff2cf;
+  --jade: #8df0cb;
+  --trim: #ecbc71;
+  --deep: #0c162a;
+  --tile: #233958;
+  --frame: #4b6787;
+}
+.glyph,
+.actor {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.glyph {
+  width: 28px;
+  height: 28px;
+  background-image: url(glyphs.png);
+  background-size: 1000% 700%;
+}
+.actor {
+  width: 48px;
+  height: 60px;
+  background-image: url(actors.png);
+  background-size: 4800% 3600%;
+}
+#shade {
+  background: #060f22a8;
+  box-shadow: 0 0 0 130px #060f22a8;
+}
+#panel,
+#panel.intro {
+  position: relative;
+  width: min(600px, 100%);
+  border: 2px solid #ddb87a;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 3px #10162e,
+    inset 0 0 0 4px #8b7052,
+    0 5px 0 #090c1e,
+    0 14px 42px #06091fc9;
+  background: linear-gradient(150deg, #233d54 0, #15263f 35%, #11192f 95%);
+  padding: 16px;
+  color: #f3e5ce;
+  font-size: clamp(14px, 2.65vmin, 16px);
+  scrollbar-width: thin;
+  scrollbar-color: #d5a469 #122034;
+  line-height: 1.55;
+}
+#panel p {
+  margin: 7px 0 12px;
+}
+#panel small {
+  color: #97d8ce;
+  line-height: 1.45;
+}
+#panel h2 {
+  font-size: 19px;
+  padding: 4px 45px 9px 2px;
+  line-height: 1.4;
+  color: #ffdb98;
+  text-shadow: 0 2px #6c3936;
+}
+#panel h2:before {
+  content: "✦";
+  color: #ffbb58;
+  margin-right: 8px;
+}
+#panel h3 {
+  margin: 10px 0 5px;
+  font-size: 14px;
+  color: #a3e4d6;
+}
+#panel hr {
+  border: 0;
+  border-top: 1px solid #b5987260;
+}
+#panel button,
+#panel.intro button,
+#belt button,
+#editor button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  min-width: 0;
+  min-height: 44px;
+  line-height: 1.3;
+  font-size: 14px;
+  border: 1px solid #577594;
+  border-radius: 5px;
+  background: linear-gradient(#2b4565, #1a2b46);
+  box-shadow:
+    inset 0 0 0 2px #192941,
+    inset 0 4px #ffffff14,
+    0 2px #080e22;
+  color: var(--paper);
+  padding: 6px 9px;
+  margin: 4px 2px;
+  white-space: normal;
+  touch-action: pan-y;
+  overflow-wrap: anywhere;
+}
+#panel button.gold,
+#panel button.chosen,
+#belt button.gold {
+  background: linear-gradient(#ffe6a1, #edac55);
+  color: #382438;
+  border-color: #fff2ba;
+  box-shadow:
+    inset 0 0 0 2px #ba6c3b,
+    0 2px #743c3c;
+  font-weight: 700;
+}
+#panel button:active,
+#belt button:active {
+  transform: translateY(1px);
+  filter: brightness(1.28);
+}
+#panel button:disabled {
+  filter: saturate(0.35);
+  opacity: 0.65;
+}
+#panel #close {
+  position: sticky;
+  top: 0;
+  background: #6a2c47;
+  color: white;
+  border-color: #ffac86;
+  box-shadow:
+    inset 0 0 0 2px #46213e,
+    0 2px #10162e;
+  width: 44px;
+  height: 44px;
+  z-index: 5;
+  margin: 0 0 4px 4px;
+  font-size: 18px;
+}
+#panel .card span {
+  min-width: 0;
+}
+#panel .card small,
+.detail small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+}
+#panel .chosen small {
+  color: #633643;
+}
+.kicker {
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  color: var(--jade);
+}
+#panel.saves {
+  width: min(414px, 100%);
+  background: linear-gradient(#151a38eb, #10263af5);
+  padding: 20px;
+}
+#panel.saves h1 {
+  font:
+    bold clamp(26px, 7vw, 44px)/1.2 Georgia,
+    serif;
+  color: #ffe397;
+  letter-spacing: 1.4px;
+  margin: 8px 0 0;
+  text-shadow:
+    0 3px #974849,
+    0 5px #421e3d;
+}
+.brand p {
+  font-size: 13px;
+  color: #eac695;
+}
+.slots {
+  display: grid;
+  gap: 9px;
+}
+#panel .slots button {
+  width: 100%;
+  margin: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  font-size: 16px;
+  padding: 4px 14px;
+  min-height: 66px;
+  border-color: #997957;
+}
+#panel .slots button:after {
+  content: "❯";
+  margin-left: auto;
+  color: #f9cb7c;
+}
+.slots .glyph {
+  width: 44px;
+  height: 44px;
+}
+.slots .actor {
+  width: 44px;
+  height: 55px;
+}
+#panel.atelier,
+#panel.backpack {
+  width: min(820px, 100%);
+  text-align: left;
+}
+.studio,
+.bag {
+  display: grid;
+  grid-template-columns: minmax(154px, 32%) minmax(0, 1fr);
+  gap: 16px;
+  clear: both;
+}
+.studio aside,
+.bag aside {
+  min-width: 0;
+  text-align: center;
+}
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  min-height: 176px;
+  height: clamp(200px, 38vh, 320px);
+  background: #152445 url(balcony.png) center/cover;
+  image-rendering: pixelated;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 2px #0d152b,
+    inset 0 0 0 2px #d8b47f;
+  overflow: hidden;
+}
+.stage:before {
+  content: "";
+  position: absolute;
+  width: 90px;
+  height: 13px;
+  bottom: 19%;
+  border-radius: 50%;
+  background: #1616339c;
+}
+.stage .model {
+  position: absolute;
+  bottom: 18%;
+  width: clamp(96px, 17vmin, 144px);
+  height: clamp(120px, 21.25vmin, 180px);
+  animation: breathe 2.2s steps(3) infinite alternate;
+  filter: drop-shadow(0 2px 0 #12142a44);
+}
+@keyframes breathe {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #091124d9;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: #ffe497;
+  text-align: center;
+}
+#panel #heroName {
+  width: 100%;
+  margin: 10px 0 2px;
+  border-radius: 5px;
+  min-height: 44px;
+  font-size: 16px;
+  touch-action: manipulation;
+}
+#panel.atelier h3 {
+  margin: 6px 0 3px;
+  font-size: 13px;
+}
+#panel #options {
+  min-width: 0;
+  touch-action: pan-y;
+}
+.picks,
+.tiles,
+nav,
+.recipes,
+.pack {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.size4,
+nav,
+.pack {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#panel :is(.picks, .tiles, nav, .recipes, .pack, .grid, .nodes) button {
+  margin: 0;
+  min-width: 0;
+  min-height: 48px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  padding: 5px 2px;
+}
+#panel .picks button {
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 0 5px;
+}
+.picks .actor {
+  width: 36px;
+  height: 45px;
+}
+.picks .glyph {
+  width: 32px;
+  height: 32px;
+}
+#panel .picks button.chosen,
+#panel .pack button.chosen {
+  background: linear-gradient(#375e6e, #234257);
+  color: #fff1bd;
+  box-shadow:
+    inset 0 0 0 2px #f9bb53,
+    0 2px #060d21;
+  position: relative;
+}
+#panel .picks button.chosen:after {
+  content: "✓";
+  font-size: 11px;
+  font-weight: 800;
+  color: #332132;
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: #ffda78;
+  padding: 1px 3px;
+  border-radius: 0 3px;
+}
+#panel .talent {
+  font-size: 13px;
+  color: #f3ce93;
+  margin: 7px 0;
+}
+#panel footer {
+  display: flex;
+  gap: 6px;
+  position: sticky;
+  bottom: -5px;
+  background: #101c31;
+  z-index: 3;
+  margin-top: 8px;
+  padding: 3px;
+}
+#panel footer button {
+  margin: 0;
+}
+#panel footer .gold {
+  flex: 1;
+}
+.bag section {
+  min-width: 0;
+}
+.bag nav {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f3d2953b;
+}
+.bag .stage {
+  height: clamp(175px, 33vh, 238px);
+}
+.who {
+  padding: 6px 2px;
+  font-size: 14px;
+}
+.who .glyph {
+  width: 21px;
+  height: 21px;
+}
+.stat {
+  text-align: left;
+  font: 12px/1.4 system-ui;
+  margin-bottom: 8px;
+}
+.stat small {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.stat > div {
+  margin-top: 3px;
+  height: 8px;
+  border: 1px solid #080c1f;
+  background: #0e1429;
+}
+.stat i {
+  display: block;
+  height: 100%;
+  background: #fa736e;
+  box-shadow: inset 0 2px #ffffff44;
+}
+.mana i {
+  background: #49bedd;
+}
+.xp i {
+  background: #f5bd5f;
+}
+.filters {
+  display: flex;
+  gap: 6px;
+  padding: 8px 0;
+}
+#panel .filters button {
+  margin: 0;
+  flex: 1;
+  font-size: 13px;
+  padding: 4px;
+}
+.pack {
+  padding: 8px;
+  background: #0d192d;
+  border-radius: 6px;
+  gap: 5px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#panel .pack button,
+.empty {
+  height: 66px;
+  position: relative;
+  background: #1b2d46;
+  border: 1px solid #3c526c;
+  border-radius: 4px;
+}
+.empty {
+  box-shadow: inset 0 2px 0 #121c34;
+  background: #17263d;
+  display: grid;
+  place-items: center;
+}
+.empty:after {
+  content: "◆";
+  color: #23354f;
+  font-size: 12px;
+}
+.item em {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  font: bold 12px/1.4 system-ui;
+  background: #071426cc;
+  border-radius: 4px;
+  color: #ffeab1;
+  padding: 0 3px;
+}
+.item .glyph,
+.tiles .glyph {
+  width: 36px;
+  height: 36px;
+}
+#panel .item span {
+  font-size: 11px;
+}
+.detail,
+.routehero,
+.trade {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  background: #0c1c30;
+  border: 1px solid #415674;
+  border-radius: 5px;
+  padding: 7px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.detail div,
+.trade span {
+  flex: 1;
+}
+.detail button,
+.trade button {
+  flex: none;
+}
+#panel .trade button {
+  padding: 5px;
+  margin: 0;
+  min-width: 54px;
+  font-size: 13px;
+}
+.trade .glyph {
+  width: 36px;
+  height: 36px;
+}
+.routehero {
+  background: linear-gradient(125deg, #3e3864, #1f4260);
+}
+.routehero .glyph {
+  width: 64px;
+  height: 64px;
+}
+.routehero h3 {
+  margin: 0;
+}
+.letter {
+  background: #f7dfad;
+  color: #503343;
+  padding: 16px;
+  border: 4px double #925638;
+  line-height: 1.9;
+}
+.bagTip {
+  color: #b5d7db;
+  font-size: 13px;
+}
+.tiles {
+  margin: 10px 0;
+}
+.tiles button {
+  min-height: 74px !important;
+}
+.task,
+.entry {
+  border: 1px solid #3c506a;
+  border-left: 3px solid #cf9856;
+  background: #0e1d30;
+  padding: 10px;
+  min-height: 70px;
+}
+.entry .actor,
+.entry .glyph,
+.speakerArt {
+  float: left;
+  margin: 0 9px 3px 0;
+}
+.entry .actor {
+  width: 40px;
+  height: 50px;
+}
+.speakerArt {
+  width: 88px;
+  height: 110px;
+}
+.entry .glyph {
+  width: 44px;
+  height: 44px;
+}
+.recipes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.recipes .card > .glyph {
+  width: 44px;
+  height: 44px;
+}
+.recipes .card small span {
+  display: inline-block;
+  margin: 2px;
+}
+.recipes small .glyph {
+  width: 19px;
+  height: 19px;
+}
+.need {
+  color: #ffafa3;
+}
+.enough {
+  color: #a4ffd0;
+}
+#panel .grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin: 9px 0;
+}
+#panel .grid button {
+  font-size: 12px;
+}
+.grid .glyph {
+  width: 34px;
+  height: 34px;
+}
+.nodes .glyph {
+  width: 22px;
+  height: 22px;
+}
+#panel .nodes button {
+  font-size: 11px;
+}
+#panel .nodes {
+  gap: 4px;
+}
+#belt button {
+  margin: 0;
+  flex-direction: column;
+  gap: 0;
+  padding: 1px;
+  min-height: 0;
+  font-size: 10px;
+  touch-action: none;
+}
+#belt .glyph {
+  width: 25px;
+  height: 25px;
+}
+#belt button:not(:has(.glyph)) {
+  font-size: 18px;
+  color: #9cb9cf;
+  background: #101e3294;
+}
+#hud .move .glyph {
+  width: 52%;
+  height: auto;
+  aspect-ratio: 1;
+}
+#hud #top {
+  padding-left: 56px;
+  border-radius: 5px;
+  line-height: 1.42;
+  background: #101d33eb;
+}
+#top .avatar {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 55px;
+}
+#hud .move:not(#stick) {
+  border-radius: 8px;
+}
+#hud #hit,
+#hud #use,
+#hud #rollBtn,
+#hud #magicBtn {
+  border-radius: 50%;
+}
+#hud #hint {
+  background: #14223de0;
+  color: #ffdf99;
+  border-radius: 4px;
+}
+@media (max-width: 660px) {
+  #panel,
+  #panel.intro {
+    padding: 11px;
+  }
+  .studio,
+  .bag {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .studio aside,
+  .bag aside {
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .stage,
+  .bag .stage {
+    min-height: 0;
+    height: 134px;
+  }
+  .stage .model {
+    width: 76px;
+    height: 95px;
+  }
+  .caption {
+    font-size: 10px;
+    padding: 3px 0;
+  }
+  .bag aside {
+    grid-template-rows: auto 1fr;
+    gap: 0 10px;
+  }
+  .bag .stage {
+    grid-row: span 2;
+  }
+  .who {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .stat {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .stat > div {
+    height: 6px;
+  }
+  .pack {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #panel .pack button,
+  .empty {
+    height: 57px;
+  }
+  .item .glyph {
+    width: 30px;
+    height: 30px;
+  }
+  .picks .actor {
+    width: 32px;
+    height: 40px;
+  }
+  #panel .picks button {
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 1px;
+  }
+  #panel .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio aside {
+    grid-template-columns: 40% 1fr;
+  }
+  .studio .kicker {
+    font-size: 11px;
+  }
+  .tiles,
+  nav,
+  .recipes,
+  .picks {
+    gap: 5px;
+  }
+  #panel :is(.picks, .tiles, nav) button {
+    font-size: 12px;
+  }
+  .bag nav {
+    padding-bottom: 5px;
+  }
+}
+@media (max-height: 520px) and (min-width: 500px) {
+  #panel.atelier,
+  #panel.backpack {
+    padding: 11px;
+  }
+  #panel.saves {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    gap: 12px;
+    width: min(740px, 100%);
+    padding: 12px;
+  }
+  .slots {
+    gap: 6px;
+  }
+  #panel.saves h1 {
+    font-size: clamp(19px, 4vw, 34px);
+  }
+  .kicker {
+    font-size: 10px;
+  }
+  .studio,
+  .bag {
+    grid-template-columns: 28% minmax(0, 1fr);
+    gap: 10px;
+  }
+  .studio aside,
+  .bag aside {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .studio .stage,
+  .bag .stage {
+    height: clamp(108px, 43vh, 210px);
+    min-height: 0;
+  }
+  .stage .model {
+    width: 78px;
+    height: 97.5px;
+  }
+  .caption {
+    font-size: 10px;
+    padding: 3px;
+  }
+  .picks .actor {
+    width: 32px;
+    height: 40px;
+  }
+  #panel.atelier #options {
+    max-height: calc(100vh - 122px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+  }
+  #panel footer {
+    margin-top: 5px;
+  }
+  #panel.atelier #heroName {
+    margin-top: 6px;
+  }
+  #panel .picks button {
+    flex-direction: row;
+    gap: 2px;
+    font-size: 12px;
+  }
+  #panel .pack button,
+  .empty {
+    height: 54px;
+  }
+  .pack {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .item .glyph {
+    width: 27px;
+    height: 27px;
+  }
+  .stat {
+    margin: 0 0 4px;
+  }
+  .who {
+    padding: 2px;
+  }
+  .bag nav {
+    padding-bottom: 4px;
+  }
+  .filters {
+    padding: 5px 0;
+  }
+  .bag aside {
+    position: static;
+  }
+  #panel .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 360px) {
+  #hud #top {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+  #top .avatar {
+    display: none;
+  }
+  #panel .trade {
+    gap: 3px;
+    padding: 4px;
+    font-size: 12px;
+  }
+  #panel .trade button {
+    min-width: 48px;
+    font-size: 12px;
+  }
+  .picks .actor {
+    width: 28px;
+    height: 35px;
+  }
+  #panel .picks button,
+  #panel nav button {
+    font-size: 11px;
+  }
+  .detail {
+    font-size: 12px;
+  }
+  .detail .glyph {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage .model {
+    animation: none;
+  }
+}
+#boss {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #161630df;
+  border: 1px solid #ddae6e;
+  font-size: 12px;
+  padding: 4px 8px;
+  width: min(195px, 30%);
+  border-radius: 5px;
+}
+#boss div {
+  background: #311936;
+  margin: 3px 0;
+  height: 5px;
+}
+#boss i {
+  display: block;
+  height: 100%;
+  background: #ff746e;
+}
+@media (max-width: 780px) {
+  #boss {
+    top: 70px;
+    width: 154px;
+  }
+}
+@media (max-width: 540px) {
+  #boss {
+    top: 67px;
+    left: 0;
+    transform: none;
+    width: 140px;
+    font-size: 11px;
+  }
+}
+#hud.editing #boss {
+  display: none;
+}
+#panel.saves .brand button {
+  margin: 0 0 8px;
+  font-size: 13px;
+  background: #111b32;
+  padding: 5px 14px;
+}
+#panel.saves .brand .glyph {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 660px) and (min-height: 521px) {
+  #panel.atelier .studio aside {
+    position: sticky;
+    top: -4px;
+    z-index: 2;
+    background: #162942;
+    padding-bottom: 6px;
+  }
+  #panel.atelier footer {
+    bottom: -6px;
+  }
+  #panel.atelier #options {
+    padding-bottom: 6px;
+  }
+}
+@media (max-height: 400px) {
+  #panel.saves .brand .kicker {
+    letter-spacing: 0;
+  }
+  #panel.atelier #options {
+    max-height: calc(100vh - 118px);
+  }
+  #panel.saves .slots button {
+    min-height: 55px;
+  }
+  #panel.atelier h3 {
+    margin-top: 4px;
+  }
+}
+@media (max-height: 330px) {
+  #panel.atelier .stage {
+    min-height: 78px;
+    height: 94px;
+  }
+  #panel.atelier .model {
+    width: 58px;
+    height: 72.5px;
+  }
+}
+#panel .entry {
+  overflow: auto;
+}
+#panel .letter {
+  margin: 6px 0;
+}
+#panel .card .glyph + span {
+  display: block;
+}
+#panel button:focus-visible {
+  outline: 2px solid #a3ffdc;
+  outline-offset: 1px;
+}
+#hud #top {
+  overflow: hidden;
+}
+#hud .move .glyph {
+  height: 49%;
+  width: auto;
+}
+#panel .task b {
+  vertical-align: middle;
+}

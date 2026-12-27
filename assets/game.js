@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id),
   cv = $("world"),
   c = cv.getContext("2d"),
   T = 32,
-  N = 640,
+  N = 800,
   key = "aetherfall.001";
 let previousHud = "",
   W,
@@ -111,11 +111,11 @@ const clamp = (x, a, b) => Math.max(a, Math.min(x, b)),
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   },
-  zone = (x, y) => Math.floor(x / 160) + 4 * Math.floor(y / 160),
+  zone = (x, y) => districts[Math.floor(x / 160) + 5 * Math.floor(y / 160)],
   dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   center = (i) => ({
-    x: (i % 4) * 160 + 80.5,
-    y: Math.floor(i / 4) * 160 + 80.5,
+    x: (districts.indexOf(i) % 5) * 160 + 80.5,
+    y: Math.floor(districts.indexOf(i) / 5) * 160 + 80.5,
   });
 const objects = [],
   units = [],
@@ -175,7 +175,9 @@ function populate() {
         kind = "grass";
         obj("camp");
         camps.push(cells[y * N + x]);
-      } else if (a === 13 && b === 11) obj("npc");
+      } else if (i === 5 && b === 9 && (a === 14 || a === 15))
+        obj("resource", 2);
+      else if (a === 13 && b === 11) obj("npc");
       else if (a >= 5 && a < 17 && b >= 8 && b <= 19 && village(a, b, i) >= 0)
         obj(["house", "portal", "shop", "ruin"][village(a, b, i)]);
       else if (a === 17 + (i % 4) && b === 16 + Math.floor(i / 4))
@@ -226,7 +228,7 @@ function populate() {
       });
     }
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < zones.length; i++) {
     let o = center(i);
     for (let j = 0; j < 7; j++) {
       let x = o.x + [6, -7, 5, 8, -3, 1, 7][j],
@@ -252,24 +254,25 @@ function populate() {
 function fresh(slot, hair, job) {
   return {
     slot,
-    version: 3,
+    version: 4,
     hair,
     job,
     ...center(5),
     hp: 100,
     mp: 60,
-    gold: 36,
+    gold: 0,
     level: 1,
     xp: 0,
     day: 1,
     time: 8,
-    inv: [3, 1, 2, 0, 0, 6, 0, 3, 1, 0],
+    inv: items.map(() => 0),
+    hot: [4, null, null, null],
     quests: {},
     vis: [5],
     boss: [],
     loot: {},
     crops: {},
-    sword: job === 0 ? 1 : 0,
+    sword: 0,
     armor: 0,
     rod: 0,
     pet: false,
@@ -278,6 +281,7 @@ function fresh(slot, hair, job) {
     kills: 0,
     end: 0,
     sound: true,
+    magicLocked: true,
     weather: 0,
     contract: 0,
     points: 0,
@@ -293,7 +297,9 @@ function fresh(slot, hair, job) {
 }
 function load(n) {
   try {
-    return newRegion(migrate(JSON.parse(localStorage.getItem(key + n))));
+    return expandSave(
+      newRegion(migrate(JSON.parse(localStorage.getItem(key + n)))),
+    );
   } catch {
     return null;
   }
@@ -327,26 +333,38 @@ function beep(f = 520, d = 0.09) {
     o.stop(audio.currentTime + d);
   } catch {}
 }
-const btn = (s, fn, g = false) =>
-    `<button ${g ? 'class="gold"' : ""} onclick="${fn}">${s}</button>`,
+const btn = (s, fn, g = false, icon = badge(s, fn)) =>
+    `<button ${g ? 'class="gold"' : ""} onclick="${fn}">${glyph(icon)}<span>${s}</span></button>`,
   z = () => zone(p.x, p.y),
   maxhp = () => 100 + p.level * 5 + p.skill[0] * 15,
   maxmp = () => 60 + p.skill[1] * 10,
   clock = () => p.day * 24 + p.time;
-function page(title, html, intro = false) {
+function page(title, html, intro = false, type = "") {
   paused = true;
   fishStart = 0;
   resetInput();
   $("shade").hidden = false;
-  $("panel").className = intro ? "intro" : "";
+  const panel = $("panel"),
+    same =
+      !intro &&
+      title &&
+      panel.dataset?.title === title &&
+      panel.dataset?.open === "1",
+    scroll = same ? panel.scrollTop : 0;
+  if (panel.dataset) {
+    panel.dataset.title = title;
+    panel.dataset.open = "1";
+  }
+  panel.className = (intro ? "intro " : "") + type;
   $("panel").innerHTML =
     (intro ? "" : btnClose()) + (title ? `<h2>${title}</h2>` : "") + html;
-  $("panel").scrollTop = 0;
+  $("panel").scrollTop = scroll;
 }
 function btnClose() {
   return '<button id="close" onclick="resume()">✕</button>';
 }
 function resume() {
+  if ($("panel").dataset) $("panel").dataset.open = "0";
   draw();
   paused = false;
   fishStart = 0;
@@ -356,49 +374,24 @@ function resume() {
   arrange();
   save();
 }
-function titleScreen() {
-  room = null;
-  playing = false;
-  $("hud").hidden = true;
-  page(
-    "",
-    `<small>✦　 THE SHATTERED BELL 　✦</small><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง</p>` +
-      [1, 2, 3]
-        .map((n) => {
-          let s = load(n);
-          return btn(
-            s
-              ? `ช่อง ${n} • ${zones[zone(s.x, s.y)]} Lv.${s.level}`
-              : `เริ่มการเดินทาง • ช่อง ${n}`,
-            s ? `start(${n})` : `create(${n},0)`,
-            n === 1,
-          );
-        })
-        .join("<br>") +
-      "<br><br><small>OPEN WORLD　 /　 v0.0.4</small>",
-    true,
-  );
-}
-function create(n, h, name = "") {
-  page(
-    "เลือกนักเดินทาง",
-    '<input id="heroName" maxlength="18" aria-label="ชื่อตัวละคร" placeholder="ชื่อตัวละคร • ฮารุ" autocomplete="off">' +
-    `<p>สีผม ${["ทอง", "เงิน", "แดง", "ดำ"][h]}</p>` +
-      ["ทอง", "เงิน", "แดง", "ดำ"]
-        .map((a, i) => btn(a, `create(${n},${i},$('heroName').value)`, i === h))
-        .join("") +
-      "<p>เลือกพรสวรรค์เริ่มต้น</p>" +
-      ["นักดาบ • ดาบ +1 เมื่อปลดล็อก", "จอมเวท • เวทแรงขึ้น", "ชาวไร่ • เก็บเกี่ยวเพิ่ม"]
-        .map((a, i) => btn(a, `start(${n},${h},${i})`))
-        .join("") +
-      btn("กลับ", "titleScreen()"),
-    true,
-  );
-  $("heroName").value = name;
-}
 function start(n, h, j) {
   p = h === undefined ? load(n) : fresh(n, h, j);
-  if (h !== undefined) p.name = $("heroName")?.value?.trim() || "ฮารุ";
+  if (h !== undefined) {
+    p.name = $("heroName")?.value?.trim() || "ฮารุ";
+    if (look && look.slot === n) {
+      p.skin = look.skin;
+      p.cut = look.cut;
+      p.outfit = look.outfit;
+    }
+  }
+  facingNorth = false;
+  face = 1;
+  look = null;
+  previousHud = hotState = "";
+  lastMini = -1;
+  walking = false;
+  combo = 0;
+  lastSwing = -9;
   prepare(p);
   walked = 0;
   encounter = null;
@@ -408,6 +401,7 @@ function start(n, h, j) {
   playing = true;
   cd = magic = blink = arc = wave = roll = 0;
   particles = [];
+  hitNumbers = [];
   shots = [];
   if (h !== undefined) {
     save();
@@ -422,7 +416,11 @@ function mission() {
   return p.end
     ? "ตามหาเรื่องราวที่เหลือ"
     : !finished()
-      ? "ช่วยชาวเมือง 1 คน"
+      ? p.quests[5] === 1
+        ? p.inv[2] >= 3
+          ? "กลับไปส่งสมุนไพรให้มะลิ"
+          : "สมุนไพร ↗ " + p.inv[2] + "/3"
+        : "คุยกับมะลิ ↗"
       : p.boss.length < 4
         ? `พิชิตผู้พิทักษ์ ${p.boss.length}/4 ↘`
         : p.vis.length < 8
@@ -434,7 +432,9 @@ function mission() {
 function journal() {
   page(
     "บันทึกการเดินทาง",
-    btn("จดหมายและงานเสริม", "board()", true) +
+    btn("รถด่วนข้ามโลก " + p.route + "/7", "routePage()", true, 36) +
+      btn("ครัวรถไฟ", "orderPage()", false, 8) +
+      btn("จดหมายและงานเสริม", "board()", false, 19) +
       "<br>" +
       `<b>${mission()}</b><p>ช่วยชาวเมือง 6 คน สำรวจ 8 เขต และชนะผู้พิทักษ์ 4 ตน จากนั้นใช้เสาหินที่ธารมรกตเพื่อตัดสินชะตาของระฆัง</p><small>ผู้พิทักษ์อยู่ทางตะวันออกเฉียงใต้ของทางแยกทุกเขต • หีบอยู่ทางตะวันออกเฉียงเหนือ</small><p>รับงานล่ารายวัน • กำจัดศัตรู ${Math.min(Math.max(0, p.contract), 5)}/5</p>` +
       (p.claimed === p.day
@@ -449,7 +449,7 @@ function journal() {
       zones
         .map(
           (a, i) =>
-            `<p>${p.quests[i] === 2 ? "✓" : p.quests[i] ? "◆" : "◇"} ${a} • ${names[i]}<br><small>${p.quests[i] === 2 ? endings[i] : p.quests[i] ? items[needs[i]] + " " + p.inv[needs[i]] + "/3" : "ยังไม่ได้รับเควส"}</small></p>`,
+            `<p class="entry">${actor(npcLook(i))}${p.quests[i] === 2 ? "✓" : p.quests[i] ? "◆" : "◇"} ${a} • ${names[i]}<br><small>${p.quests[i] === 2 ? endings[i] : p.quests[i] ? items[needs[i]] + " " + p.inv[needs[i]] + "/3" : "ยังไม่ได้รับเควส"}</small></p>`,
         )
         .join(""),
   );
@@ -460,19 +460,25 @@ function talk(i) {
     f = p.friend[i] || 0;
   page(
     names[i] + " • " + zones[i],
-    `<p>“${q === 2 ? endings[i] : story[i]}”</p><small>ความสนิท ♥ ${f} ${p.spouse === i ? "• คู่ชีวิต" : ""}</small><br>` +
+    actor(npcLook(i), "speakerArt") +
+      `<p>“${q === 2 ? endings[i] : story[i]}”</p><small>ความสนิท ♥ ${f} ${p.spouse === i ? "• คู่ชีวิต" : ""}</small><br>` +
       (q === 2
         ? ""
         : q
-          ? btn(`ส่ง${items[k]} ${p.inv[k]}/3`, `deliver(${i})`, true)
+          ? btn(`ส่ง${items[k]} ${p.inv[k]}/3`, `deliver(${i})`, true, k)
           : btn(
               "รับเควส • " + items[k] + " 3",
-              `p.quests[${i}]=1;talk(${i})`,
+              `p.quests[${i}]=1;save();talk(${i})`,
               true,
+              k,
             )) +
-      btn("ให้สมุนไพร 1", `gift(${i})`) +
+      btn("ให้สมุนไพร 1", `gift(${i})`, false, 2) +
       (q === 2 && f >= 6 && p.spouse < 0
         ? btn("ขอแต่งงาน • 100 เหรียญ", `marry(${i})`)
+        : "") +
+      (i === 5
+        ? "<p>เก็บสมุนไพรสองกอทางขวาบนของมะลิ แล้วส่งเควสเพื่อเปิดเส้นทางรถไฟในหน้าเควส</p>" +
+          btn("รถด่วนข้ามโลก", "routePage()", false, 36)
         : "") +
       "<p>ไม้และแร่หาได้ตามป่า • ตกปลาที่ท่าน้ำทางซ้าย • ปลูกข้าวที่แปลงทางขวาล่าง</p>",
   );
@@ -493,24 +499,28 @@ function gift(i) {
 function deliver(i) {
   if (p.quests[i] !== 1 || !take([[needs[i], 3]])) return;
   p.quests[i] = 2;
+  p.magicLocked = false;
   p.gold += 45;
   p.friend[i] = (p.friend[i] || 0) + 3;
   xp(30);
+  save();
   talk(i);
-  note("เควสสำเร็จ +45 เหรียญ • +30 XP");
+  note("เควสสำเร็จ +45 เหรียญ • +30 XP" + (i === 5 ? " • เวทพร้อมใช้แล้ว" : ""));
 }
 function mapPage() {
   page(
     "แผนที่โลก",
-    `<canvas id="atlas" width="640" height="640" onclick="pinMap(event)"></canvas><small>แตะแผนที่เพื่อปักหมุด • ขาว ตัวคุณ • ส้ม ค่าย • ชมพู หมุด</small><br>${p.pin ? btn("ล้างหมุด", "p.pin=null;resume()") : ""}<small>◆ อยู่ที่นี่　✓ พิชิตแล้ว　• แตะเขตที่เคยไปเพื่อวาร์ปฟรี</small><div class="grid">` +
-      zones
-        .map((a, i) =>
+    nearbyRoutes() +
+      `<canvas id="atlas" width="${N}" height="${N}" onclick="pinMap(event)"></canvas><small>แตะแผนที่เพื่อปักหมุด • ขาว ตัวคุณ • ส้ม ค่าย • ชมพู หมุด</small><br>${p.pin ? btn("ล้างหมุด", "p.pin=null;resume()") : ""}<small>◆ อยู่ที่นี่　✓ พิชิตแล้ว　• แตะเขตที่เคยไปเพื่อวาร์ปฟรี</small><div class="grid">` +
+      districts
+        .map((i) =>
           btn(
             (i === z() ? "◆ " : p.vis.includes(i) ? "" : "◇ ") +
-              a +
+              zones[i] +
               (p.boss.includes(i) ? " ✓" : ""),
             `travel(${i})`,
             i === z(),
+            40 + i,
           ),
         )
         .join("") +
@@ -523,6 +533,7 @@ function travel(i) {
   room = null;
   Object.assign(p, center(i));
   blink = 2;
+  shots = [];
   resume();
 }
 function shrine(i) {
@@ -581,7 +592,7 @@ function shop() {
       items
         .map(
           (a, i) =>
-            `${a} ×${p.inv[i]} ${btn("ซื้อ " + price(i), `trade(${i},1)`)}${btn("ขาย " + sale(i), `trade(${i},-1)`)}<br>`,
+            `<div class="trade">${glyph(i)}<span>${a} ×${p.inv[i]}</span>${btn("ซื้อ " + price(i), `trade(${i},1)`, false, -1)}${btn("ขาย " + sale(i), `trade(${i},-1)`, false, -1)}</div>`,
         )
         .join("") +
       (!p.pet ? btn("รับจิ้งจอกช่วยสู้ • 90", `if(pay(90)){p.pet=true;shop()}`) : ""),
@@ -664,18 +675,24 @@ const recipes = [
 function craft() {
   page(
     "โต๊ะช่าง",
-    recipes
-      .map(([name, cost, k], i) =>
-        btn(
-          name +
-            (typeof k === "string" ? ` +${p[k] + 1}` : "") +
-            " • " +
-            cost.map(([a, b]) => items[a] + b).join(" "),
-          `make(${i})`,
-        ),
-      )
-      .join("<br>") +
-      "<p>บ้านเพิ่มรายได้วันละ 8 เหรียญต่อระดับ • เบ็ดเพิ่มจำนวนปลา</p>" +
+    '<div class="recipes">' +
+      recipes
+        .map(([name, cost, k], i) =>
+          card(
+            glyph([7, 8, 8, 13, 21, 22, 8, 21, 6][i]),
+            name + (typeof k === "string" ? " +" + Math.min(8, p[k] + 1) : ""),
+            "make(" + i + ")",
+            false,
+            cost
+              .map(
+                ([a, b]) =>
+                  `<span class="${p.inv[a] >= b ? "enough" : "need"}">${glyph(a)}${items[a]} ${p.inv[a]}/${b}</span>`,
+              )
+              .join(" "),
+          ),
+        )
+        .join("") +
+      "</div>" +
       btn("กระเป๋า", "menu()"),
   );
 }
@@ -701,33 +718,6 @@ function consume(i) {
   if (i === 8) p.mp = maxmp();
   menu();
 }
-function menu() {
-  page(
-    "นักเดินทาง Lv." + p.level,
-    `<p>HP ${Math.ceil(p.hp)}/${maxhp()} • MP ${Math.floor(p.mp)} • XP ${p.xp}/${p.level * 45}<br>ดาบ +${p.sword}　เกราะ +${p.armor}　เบ็ด +${p.rod}　บ้าน +${p.house}</p><small>${items.map((a, i) => a + " ×" + p.inv[i]).join("　")}</small><br>` +
-      btn("ผังทักษะ", "skillBook()", true) +
-      btn("ที่ดิน", "landPage()") +
-      btn("งานเสริม", "board()") +
-      btn("ใช้ยา", "consume(7)") +
-      btn("กินอาหาร", "consume(8)") +
-      btn("คราฟต์", "craft()", true) +
-      (room
-        ? btn("ออกบ้าน", "room=null;resume()")
-        : btn("ก่อสร้าง", "buildPage()")) +
-      btn("จัดปุ่ม", "setupPad()", true) +
-      btn(weapons[p.weapon], "armory()") +
-      btn("ความทรงจำ", "archive()") +
-      `<p>แต้มทักษะ ${p.points}</p>` +
-      ["พลังชีวิต", "เวทมนตร์", "โจมตี"]
-        .map((a, i) => btn(a + " " + p.skill[i], `train(${i})`))
-        .join("") +
-      `<p>กำจัด ${p.kills} • ผู้พิทักษ์ ${p.boss.length}/16 • พบเขต ${p.vis.length}/16 • หีบ ${p.book.length}/16</p>` +
-      btn("บันทึก", "save(true)") +
-      btn("เสียง " + (p.sound ? "เปิด" : "ปิด"), "p.sound=!p.sound;menu()") +
-      btn("วิธีเล่น", "help()") +
-      btn("หน้าหลัก", "save();titleScreen()"),
-  );
-}
 function help() {
   page(
     "วิธีเล่น",
@@ -738,7 +728,7 @@ function train(i) {
   if (!p.points) return note("เลื่อนเลเวลเพื่อรับแต้ม");
   p.points--;
   p.skill[i]++;
-  menu();
+  menu(1);
 }
 function buildPage() {
   page(
@@ -801,6 +791,7 @@ function xp(n) {
   while (p.xp >= 45 * p.level) {
     p.xp -= 45 * p.level;
     p.level++;
+    p.magicLocked = false;
     p.points++;
     p.stars += 2;
     p.hp = maxhp();
@@ -896,7 +887,7 @@ function interact() {
         p.camps.push(id);
         p.gold += 25;
         xp(20);
-        note("ค้นพบค่าย " + p.camps.length + "/144 • +25 เหรียญ");
+        note("ค้นพบค่าย " + p.camps.length + "/225 • +25 เหรียญ");
       } else note("พักฟื้นที่ค่าย");
       save();
       return;
@@ -911,7 +902,8 @@ function interact() {
       return note("โคมไฟของนักเดินทาง");
     case "farm":
       if (!p.crops[id]) {
-        if (!take([[5, 1]])) return;
+        if (!p.inv[5]) return note("ซื้อเมล็ดที่ตลาด • ขายของป่าหรือปลาเพื่อหาเหรียญ");
+        p.inv[5]--;
         p.crops[id] = clock() + (p.weather === 1 ? 2 : 4);
         note("หว่านเมล็ดแล้ว");
       } else if (p.crops[id] > clock())
@@ -944,7 +936,7 @@ function interact() {
   save();
 }
 function burst(o, color) {
-  for (let j = 0; j < 10; j++)
+  for (let j = 0; j < [4, 10, 16][quality]; j++)
     particles.push({
       x: o.x,
       y: o.y,
@@ -959,13 +951,19 @@ function alive(e) {
 }
 function strike(r, damage, origin = p, angle = null) {
   for (let e of units)
-    if (alive(e) && dist(e, origin) < r) {
+    if (
+      Math.abs(e.x - origin.x) < r &&
+      Math.abs(e.y - origin.y) < r &&
+      alive(e) &&
+      dist(e, origin) < r
+    ) {
       if (
         angle !== null &&
         dist(e, p) > 0.65 &&
         Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - angle) < 0.35
       )
         continue;
+      impact(e, damage);
       e.hp -= damage;
       burst(e, "#ffb577");
       if (e.hp <= 0) {
@@ -1012,6 +1010,8 @@ function resetInput() {
   $("knob").style.transform = "";
 }
 function update(dt) {
+  if (hitNumbers.length)
+    hitNumbers = hitNumbers.filter((n) => (n.life -= dt) > 0);
   projectiles(dt);
   for (let e of particles) {
     e.life -= dt;
@@ -1042,7 +1042,8 @@ function update(dt) {
       (keys.KeyW || keys.ArrowUp ? 1 : 0),
     l = Math.hypot(dx, dy);
   walking = l > 0.1;
-  if (dx) face = Math.sign(dx);
+  if (Math.abs(dx) > 0.1) face = Math.sign(dx);
+  if (walking) facingNorth = dy < -0.2 && Math.abs(dy) > Math.abs(dx);
   if (!walking && t < dashUntil) dx = face;
   let speed =
     ((t < dashUntil
@@ -1134,7 +1135,7 @@ function update(dt) {
       ? "บ้าน Lv." + p.house + " • ช่าง ↗ ประตู ↓"
       : direction();
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
-  let hudText = `<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
+  let hudText = `${actor(p, "avatar")}<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
   if (hudText !== previousHud) {
     previousHud = hudText;
     $("top").innerHTML = hudText;
@@ -1172,7 +1173,7 @@ function controls() {
   };
   aimControls();
   window.onkeydown = (e) => {
-    if (e.code === "Escape" && playing) {
+    if (e.code === "Escape" && (playing || look)) {
       gameBack();
       return;
     }
@@ -1248,7 +1249,7 @@ function ring(x, y, r, col) {
   c.stroke();
 }
 function resize() {
-  let s = clamp(Math.min(innerHeight, innerWidth) / 270, 1, 4);
+  let s = clamp((Math.min(innerHeight, innerWidth) / 270) * zoom, 0.8, 6);
   W = cv.width = Math.round(innerWidth / s);
   H = cv.height = Math.round(innerHeight / s);
   c.imageSmoothingEnabled = false;
@@ -1293,6 +1294,18 @@ function tile(x, y) {
     return;
   }
   if (road) {
+    if (i >= 16) {
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 2; k++) {
+          let left = a + 16 * k,
+            top = b + j * 8;
+          box(left, top, 16, 8, pal[0]);
+          box(left + 1, top + 1, 15, 7, pal[2]);
+          box(left + 1, top + 2, 15, 6, pal[1]);
+          box(left + 1, top + 2, 15, 6, "#fff0cb60");
+        }
+      return;
+    }
     if (x % 160 !== 80) {
       box(a, b, 32, 3, "#b78459");
       box(a, b + 29, 32, 3, "#f1c479");
@@ -1302,7 +1315,7 @@ function tile(x, y) {
       box(a + 29, b, 3, 32, "#f1c479");
     }
   }
-  for (let j = 0; j < 13; j++) {
+  for (let j = 0; j < [6, 13, 17][quality]; j++) {
     let u = a + Math.floor(rand(x, y, j) * 29),
       v = b + Math.floor(rand(y, x, j + 8) * 30);
     box(
@@ -1327,22 +1340,21 @@ function tile(x, y) {
     }
 }
 function tree(x, y, i, id) {
-  let cols =
-    i === 4
-      ? ["#782f58", "#b94e70", "#ed8091", "#ffb9aa", "#ffe1b9"]
-      : i === 1
-        ? ["#254564", "#507489", "#86b5bc", "#cde9e2", "#ffffef"]
-        : i === 9 || i === 15
-          ? ["#382756", "#644389", "#9960ac", "#d394cb", "#ffc9ce"]
-          : [7, 11, 14].includes(i)
-            ? ["#632c42", "#963940", "#d65b36", "#f5983c", "#ffd463"]
-            : ["#183e44", "#1c5d4b", "#328254", "#69ad46", "#baca54"];
+  let cols = [4, 18, 24].includes(i)
+    ? ["#782f58", "#b94e70", "#ed8091", "#ffb9aa", "#ffe1b9"]
+    : [1, 16, 21].includes(i)
+      ? ["#254564", "#507489", "#86b5bc", "#cde9e2", "#ffffef"]
+      : i === 9 || i === 15
+        ? ["#382756", "#644389", "#9960ac", "#d394cb", "#ffc9ce"]
+        : [7, 11, 14, 19, 23].includes(i)
+          ? ["#632c42", "#963940", "#d65b36", "#f5983c", "#ffd463"]
+          : ["#183e44", "#1c5d4b", "#328254", "#69ad46", "#baca54"];
   box(x - 5, y - 27, 11, 28, "#492e36");
   box(x - 3, y - 23, 4, 22, "#996043");
   box(x - 8, y - 3, 16, 3, "#573b37");
   box(x - 2, y - 15, 2, 9, "#c68c55");
   x += Math.round(Math.sin(t * 1.5 + id));
-  for (let j = 0; j < 28; j++) {
+  for (let j = 0; j < 28; j += quality === 0 ? 2 : 1) {
     let a = x + Math.round((rand(id, j) - 0.5) * (j < 18 ? 34 : 22)),
       b = y - 18 - j,
       w = 5 + Math.floor(rand(j, id) * 7);
@@ -1390,52 +1402,6 @@ function house(x, y, i) {
   box(x - 25, y - 59, 50, 4, roof[3]);
   box(x - 11, y, 22, 3, "#ac7453");
 }
-const hero = [
-  "    kkkkk   ",
-  "   khhhhfk  ",
-  "  khfffhhhk ",
-  " khfhbhhhbk ",
-  " khhbbbbhbk ",
-  " kbbsssbssk ",
-  "  kskssksk  ",
-  "  kssssssk  ",
-  " krrrrrrrk  ",
-  "krkcttttckr ",
-  "krkctggtckrk",
-  "kksccttccksk",
-  "  kggggggk  ",
-  "  kddkkddk  ",
-  "  kbbkkbbk  ",
-];
-function person(x, y, h, coat, walk = false) {
-  let colors = {
-    k: ink,
-    h: ["#e6984c", "#bdcddd", "#ad4245", "#34334b"][h % 4],
-    f: ["#ffe599", "#f6f9ee", "#ff8962", "#675a72"][h % 4],
-    b: "#553343",
-    s: "#ffce93",
-    r: coat,
-    c: "#294261",
-    t: "#45768a",
-    g: "#f6bb58",
-    d: "#344060",
-  };
-  for (let j = 0; j < 15; j++)
-    for (let k = 0; k < 12; k++) {
-      let v = colors[hero[j][k]];
-      if (v)
-        box(
-          x - 12 + k * 2,
-          y -
-            30 +
-            j * 2 -
-            (walk && j > 12 && Math.sin(t * 14) * (k - 6) > 0 ? 2 : 0),
-          2,
-          2,
-          v,
-        );
-    }
-}
 function renderObject(o) {
   let x = X(o.x),
     y = Y(o.y),
@@ -1446,7 +1412,7 @@ function renderObject(o) {
       return landmark(x, y, i);
     case "camp":
       box(x - 22, y - 4, 44, 5, ink);
-      for (let j = 0; j < 28; j++) {
+      for (let j = 0; j < 28; j += quality === 0 ? 2 : 1) {
         box(x - j * 0.7, y - 30 + j, 1 + Math.floor(j * 1.4), 1, "#de8250");
         box(x - j * 0.24, y - 30 + j, 1 + Math.floor(j * 0.48), 1, ink);
       }
@@ -1484,20 +1450,14 @@ function renderObject(o) {
     case "npc":
       person(x, y, i, "#9365ad");
       if (p.quests[i] !== 2) {
-        let v = y - 45 + Math.sin(t * 3) * 2;
+        let v = y - 55 + Math.sin(t * 3) * 2;
         box(x - 3, v, 6, 12, ink);
         box(x - 1, v + 1, 2, 6, "#ffdf57");
         box(x - 1, v + 8, 2, 2, "#ffdf57");
       }
       break;
     case "shop":
-      box(x - 18, y - 26, 36, 27, ink);
-      box(x - 15, y - 22, 30, 16, "#795047");
-      box(x - 17, y - 9, 34, 8, "#c27a47");
-      for (let j = 0; j < 7; j++) {
-        box(x - 21 + j * 6, y - 33, 6, 11, j % 2 ? "#fff0b9" : "#dd5040");
-        box(x - 19 + j * 5, y - 14, 4, 4, j % 2 ? "#97c54e" : "#ff9263");
-      }
+      marketSprite(x, y, i);
       break;
     case "fish":
       for (let j = 0; j < 6; j++) {
@@ -1578,7 +1538,10 @@ function monster(e) {
   box(x - 10 * s, b - 8 * s, Math.ceil((e.hp / e.max) * 20 * s), 3, "#ff7860");
 }
 function draw() {
-  if (room) return interior();
+  if (room) {
+    $("boss").hidden = true;
+    return interior();
+  }
   cx = Math.round(p.x * T - W / 2);
   cy = Math.round(p.y * T - H / 2 - elevation(p.x, p.y));
   box(0, 0, W, H, "#194862");
@@ -1611,7 +1574,7 @@ function draw() {
     if (o === p) continue;
     c.save();
     c.translate(0, -elevation(o.x, o.y));
-    if (o.y > p.y && Math.abs(o.x - p.x) < 1.25 && o.y - p.y < 2)
+    if (o.y > p.y && Math.abs(o.x - p.x) < 1.4 && o.y - p.y < 2.35)
       c.globalAlpha = 0.55;
     if (o.type) renderObject(o);
     else monster(o);
@@ -1642,6 +1605,8 @@ function draw() {
       walking,
     );
   combatFX(x, y);
+  bossHUD(list);
+  battleInfo();
   if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
   for (let s of shots) {
     oval(
@@ -1662,8 +1627,33 @@ function draw() {
       if (["lamp", "fire", "house", "shop"].includes(o.type))
         glow(X(o.x), Y(o.y) - 18, 60, "#ffb64066");
   }
+  if (quality === 2) {
+    if (!dark && p.weather === 0) {
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.translate(
+          ((i * 145 + Math.sin(t * 0.27) * 30 - cx * 0.4) % (W + 150)) + 55,
+          0,
+        );
+        c.transform(1, 0, -0.32, 1, 0, 0);
+        box(0, 0, 50, H, "#fff2a414");
+        box(58, 0, 6, H, "#fffad615");
+        c.restore();
+      }
+    }
+    for (let o of list)
+      if (o.type === "obelisk" || o.type === "chest" || o.type === "portal")
+        glow(X(o.x), Y(o.y) - 18, 38, "#fff59257");
+  }
+  motes();
+  let focus = nearest();
+  if (focus) marker(focus);
   if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
-  for (let j = 0; j < (p.weather === 1 ? 110 : 24); j++) {
+  for (
+    let j = 0;
+    j < (p.weather === 1 ? [38, 100, 156][quality] : [4, 18, 44][quality]);
+    j++
+  ) {
     let u = (j * 101 + t * 9) % W,
       v = (j * 57 + t * (p.weather === 1 ? 210 : 6)) % H;
     box(
@@ -1675,10 +1665,18 @@ function draw() {
     );
   }
 }
+let nextPaint = 0;
 function frame(now) {
+  if (document.hidden || now + 0.5 < nextPaint) {
+    requestAnimationFrame(frame);
+    return;
+  }
   let dt = Math.min(0.06, (now - last) / 1000);
   last = now;
-  if (film && document.hidden) dt = 0;
+  const interval = 1000 / (quality === 0 || (!playing && !film) ? 30 : 60);
+  nextPaint = Math.max(now, nextPaint + interval);
+  if (nextPaint === now) nextPaint += interval;
+
   t += dt;
   if (!paused) update(dt);
   if (film) cinema();
@@ -1715,11 +1713,11 @@ let shots = [],
   maze = [];
 function archive() {
   page(
-    "เศษความทรงจำ • " + p.book.length + "/16",
+    "เศษความทรงจำ • " + p.book.length + "/25",
     zones
       .map(
         (a, i) =>
-          `<p><b>${a}</b> • ${guardian[i]} ${p.boss.includes(i) ? "✓" : ""}<br><small>${p.book.includes(i) ? lore[i] : "ค้นหาหีบทางตะวันออกเฉียงเหนือ"}</small></p>`,
+          `<p class="entry">${glyph(40 + i)}<b>${a}</b> • ${guardian[i]} ${p.boss.includes(i) ? "✓" : ""}<br><small>${p.book.includes(i) ? lore[i] : "ค้นหาหีบทางตะวันออกเฉียงเหนือ"}</small></p>`,
       )
       .join(""),
   );
@@ -1727,16 +1725,24 @@ function archive() {
 function armory() {
   page(
     "เปลี่ยนอาวุธ",
-    `<small>ตีบวกใช้ร่วมกัน • ผลึก ${p.inv[6]}</small><p>ดาบสมดุล หอกแทงไกล ค้อนแรงแต่ช้า ลากจอยขวาเล็งธนู • ซื้อผลึกที่ตลาด</p>` +
+    `<small>ตีบวกใช้ร่วมกัน • ผลึก ${p.inv[6]}</small><p>ดาบสมดุล หอกแทงไกล ค้อนแรงแต่ช้า ลากจอยขวาเล็งธนู • ซื้อผลึกที่ตลาด</p><div class="tiles">` +
       weapons
         .map((a, j) =>
-          btn(
-            a + (p.unlocked.includes(j) ? "" : " • 1 ผลึก"),
-            `equip(${j})`,
+          card(
+            glyph(13 + j),
+            a,
+            "equip(" + j + ")",
             p.weapon === j,
+            p.unlocked.includes(j)
+              ? p.weapon === j
+                ? "ใช้อยู่"
+                : "สวมใส่"
+              : "1 ผลึก",
           ),
         )
-        .join(""),
+        .join("") +
+      "</div>" +
+      btn("กระเป๋า", "menu(1)", false, 18),
   );
 }
 function equip(j) {
@@ -1746,10 +1752,27 @@ function equip(j) {
   }
   p.weapon = j;
   if (!p.hot.includes(j)) p.hot[1] = j;
+  save();
   armory();
 }
 function shoot(from, to, hostile) {
   let d = dist(from, to) || 1;
+  if (hostile && !from.j && from.i >= 16) {
+    let angle = Math.atan2(to.y - from.y, to.x - from.x),
+      count = from.hp < from.max * 0.5 ? 5 : 3;
+    for (let j = 0; j < count; j++) {
+      let a = angle + (j - (count - 1) / 2) * (0.23 + (from.i % 3) * 0.09);
+      shots.push({
+        x: from.x,
+        y: from.y,
+        dx: Math.cos(a),
+        dy: Math.sin(a),
+        hostile: true,
+        life: 1.6,
+      });
+    }
+    return;
+  }
   shots.push({
     x: from.x,
     y: from.y,
@@ -1772,7 +1795,11 @@ function projectiles(dt) {
         s.life = 0;
         beep(96);
       }
-    } else if (units.some((e) => alive(e) && dist(s, e) < 0.55)) {
+    } else if (
+      units.some(
+        (e) => Math.abs(s.x - e.x) < 0.55 && alive(e) && dist(s, e) < 0.55,
+      )
+    ) {
       strike(s.blast ? 2 : 0.65, s.dmg || 13, s);
       s.life = 0;
     }
@@ -1781,7 +1808,7 @@ function projectiles(dt) {
 }
 function newMaze() {
   let n = 15,
-    seed = p.ruin + 16 * p.floor;
+    seed = p.ruin + zones.length * p.floor;
   maze = Array.from({ length: n }, () => Array(n).fill(1));
   function carve(x, y) {
     maze[y][x] = 0;
@@ -1868,14 +1895,23 @@ function stepMaze(a, b) {
   } else drawMaze();
 }
 
+expandWorld();
 p = prepare(fresh(1, 0, 0));
-populate();
 resize();
 controls();
 mobile();
 window.onresize = () => {
   resize();
-  draw();
+  if (film) cinema();
+  else if (playing) draw();
+  else skyline();
+  arrange();
 };
 titleScreen();
 requestAnimationFrame(frame);
+// Paint the title first. If someone starts immediately, start() prepares the map instead.
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => {
+    if (!tiles.length) populate();
+  }),
+);

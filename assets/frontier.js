@@ -62,6 +62,7 @@ function skillBook() {
                   (learn(i) ? "✓ " : j && !learn(i - 1) ? "◇ " : "＋ ") + a,
                   "unlock(" + i + ")",
                   learn(i),
+                  [17, 30, 16, 29, 31, 25][b],
                 );
               })
               .join("") +
@@ -89,6 +90,12 @@ function chooseSpell(j) {
   skillBook();
 }
 function prepare(s) {
+  s.name ||= "ฮารุ";
+  s.cut ??= 0;
+  s.skin ??= 0;
+  s.outfit ??= 0;
+  s.route ??= 0;
+  s.orders ??= 0;
   s.nodes ??= [];
   s.stars ??= 2 * (s.level - 1);
   s.plots ??= [];
@@ -106,9 +113,9 @@ function prepare(s) {
   return s;
 }
 function newRegion(s) {
-  if (!s || s.version === 3) return s;
+  if (!s || s.version >= 3) return s;
   const shift = (v) => v + 32 + 64 * Math.floor(v / 96),
-    id = (n) => shift(n % 384) + N * shift(Math.floor(n / 384));
+    id = (n) => shift(n % 384) + 640 * shift(Math.floor(n / 384));
   for (let k of ["build", "crops", "loot"])
     s[k] = Object.fromEntries(
       Object.entries(s[k]).map(([n, v]) => [id(+n), v]),
@@ -125,6 +132,7 @@ function newRegion(s) {
 function quick(i) {
   if (editing || paused) return;
   let v = p.hot[i];
+  if (v == null) return setupPad();
   if (v <= 4) {
     if (!p.unlocked.includes(v)) return armory();
     p.weapon = v;
@@ -138,23 +146,35 @@ function quick(i) {
   hotbar();
 }
 function hotbar() {
-  let code = [...p.hot, p.weapon, p.inv[7], p.inv[8], p.style, p.cast].join(
-    ".",
-  );
+  let code = [
+    ...p.hot,
+    p.weapon,
+    p.inv[7],
+    p.inv[8],
+    p.style,
+    p.cast,
+    p.magicLocked,
+  ].join(".");
   if (hotState === code) return;
   hotState = code;
   $("belt").innerHTML = p.hot
     .map((v, i) =>
       btn(
-        v <= 4 ? weapons[v] : items[v] + " " + p.inv[v],
+        v == null ? "＋" : v <= 4 ? weapons[v] : items[v] + " " + p.inv[v],
         "quick(" + i + ")",
         v === p.weapon,
+        v == null ? -1 : v <= 4 ? 13 + v : v,
       ),
     )
     .join("");
   $("hud").dataset && ($("hud").dataset.style = p.style);
+  const icon = $("hit").querySelector?.(".glyph");
+  if (icon) icon.outerHTML = glyph(13 + p.weapon);
   $("attackName").textContent = weapons[p.weapon];
-  $("spellName").textContent = ["เวท", "น้ำแข็ง", "ฟื้น", "ดาวตก"][p.cast];
+  $("magicBtn").style.filter = p.magicLocked ? "grayscale(1)" : "";
+  $("spellName").textContent = p.magicLocked
+    ? "ล็อก"
+    : ["เวท", "น้ำแข็ง", "ฟื้น", "ดาวตก"][p.cast];
 }
 function setupPad() {
   page(
@@ -177,12 +197,13 @@ function setupPad() {
             "<p>" +
             (i + 1) +
             " " +
-            [4, 0, 1, 2, 3, 7, 8]
+            [...p.unlocked, 7, 8, null]
               .map((j) =>
                 btn(
-                  j <= 4 ? weapons[j] : items[j],
+                  j == null ? "ว่าง" : j <= 4 ? weapons[j] : items[j],
                   "p.hot[" + i + "]=" + j + ";setupPad()",
                   j === v,
+                  j == null ? -1 : j <= 4 ? 13 + j : j,
                 ),
               )
               .join("") +
@@ -249,8 +270,12 @@ function attack(angle = null, power = 0) {
   let w = p.weapon;
   cd = [0.34, 0.48, 0.76, 0.5, 0.27][w];
   let target = units
-    .filter((e) => alive(e) && dist(p, e) < (w === 3 ? 9 : 3))
+    .filter(
+      (e) =>
+        Math.abs(e.x - p.x) < 9 && alive(e) && dist(p, e) < (w === 3 ? 9 : 3),
+    )
     .sort((a, b) => dist(p, a) - dist(p, b))[0];
+  facingNorth = false;
   heading =
     angle ??
     (target
@@ -264,7 +289,7 @@ function attack(angle = null, power = 0) {
   arc = 0.23;
   let dmg = Math.round(
     ([12, 15, 32, 14 + 6 * learn(10), 6 + 4 * learn(0)][w] +
-      (w === 4 ? 0 : p.sword * 5) +
+      (w === 4 ? 0 : (p.sword + (p.job === 0 ? 1 : 0)) * 5) +
       p.level +
       p.skill[2] * 3 +
       (p.pet ? 5 : 0) +
@@ -295,7 +320,9 @@ function attack(angle = null, power = 0) {
 }
 function castMagic() {
   let cost = 20 - 5 * learn(15);
-  if (paused || room || magic > 0 || p.mp < cost) return;
+  if (paused || room) return;
+  if (p.magicLocked) return note("ปลดล็อกเวทเมื่อทำเควสชาวเมืองสำเร็จ หรือถึง Lv.2");
+  if (magic > 0 || p.mp < cost) return;
   p.mp -= cost;
   magic = 1.15;
   wave = 0.46;
@@ -406,8 +433,8 @@ function landPage(reset = true) {
         .map(
           (v, i) =>
             v +
-            btn("−", "sizeLand(" + i + ",-1)") +
-            btn("+", "sizeLand(" + i + ",1)"),
+            btn("−", "sizeLand(" + i + ",-1)", false, -1) +
+            btn("+", "sizeLand(" + i + ",1)", false, -1),
         )
         .join("") +
       "<br>" +
@@ -605,7 +632,8 @@ function board() {
 }
 function claimJob(i) {
   let [, , k, n] = tasks[i];
-  if (p.jobs[i] || progress(k) < n) return note("ยังทำไม่ครบ");
+  if ((i > 0 && i < 4 && !p.jobs[i - 1]) || p.jobs[i] || progress(k) < n)
+    return note("ยังทำไม่ครบ");
   p.jobs[i] = 1;
   p.gold += 35;
   p.stars++;
@@ -754,6 +782,8 @@ function wildlife() {
       let a = x + Math.floor(rand(x, y) * 10),
         b = y + Math.floor(rand(y, x) * 10);
       if (
+        a >= N ||
+        b >= N ||
         tiles[b * N + a] !== "grass" ||
         dist({ x: a, y: b }, center(zone(a, b))) < 10
       )
@@ -835,12 +865,25 @@ function demon(e, x, y) {
     "#e06042",
     "#58609b",
     "#972e5a",
-    "#72438c",
+    ["#72438c", "#327e91", "#bd4f62", "#ba7336", "#3a8a64"][e.i % 5],
   ][k];
   oval(x, y, 14, 4, "#19213755");
   if (k === 1 || k === 4) b -= 9;
   if (k === 6) b -= 12;
   let s = k === 6 ? 2 : 1;
+  if (k === 6 && e.i >= 16) {
+    const rage = e.hp < e.max * 0.5;
+    for (let j = 0; j < 5; j++) {
+      let angle = j * 1.257 + t * (rage ? 2 : 1);
+      worldIcon(
+        [25, 39, 6, 27, 2, 9, 36, 27, 21][e.i - 16],
+        x + 35 * Math.cos(angle),
+        b + 24 * Math.sin(angle),
+        12,
+      );
+    }
+    if (rage) glow(x, b, 50, "#ff4b6a99");
+  }
   for (let d of [-1, 1]) {
     if (k === 1 || k === 6)
       for (let j = 0; j < 9; j++)
@@ -952,7 +995,7 @@ function skyline() {
   }
 }
 // Raised ground with vertical cliff faces and depth-ordered sprites.
-const hills = new Uint8Array(640 * 640);
+const hills = new Uint8Array(800 * 800);
 function elevation(x, y) {
   return hills[Math.floor(y) * N + Math.floor(x)] || 0;
 }
@@ -1052,7 +1095,7 @@ function visitShrine(i) {
     p.inv[6]++;
     save();
     note("ปลุกศิลาดาว • +1 ผลึก +1 แต้มดาว");
-  } else note("ศิลาดาว " + p.relics.length + "/16");
+  } else note("ศิลาดาว " + p.relics.length + "/25");
 }
 function noise(x, y, size, seed) {
   let a = Math.floor(x / size),
@@ -1076,7 +1119,8 @@ function lakes(x, y, i) {
     coast >
     [
       0.65, 0.69, 0.62, 0.58, 0.71, 0.68, 0.66, 0.72, 0.52, 0.6, 0.55, 0.79,
-      0.48, 0.63, 0.72, 0.66,
+      0.48, 0.63, 0.72, 0.66, 0.65, 0.6, 0.69, 0.55, 0.68, 0.56, 0.7, 0.69,
+      0.57,
     ][i]
   );
 }

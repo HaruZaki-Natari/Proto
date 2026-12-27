@@ -102,22 +102,16 @@ function mobile() {
   if (!document.querySelector) return;
   dragBelt();
   const icons = {
-    hit: "M3 21L9 15M4 12L12 20M8 14L18 3L22 2L21 7L10 17",
-    use: "M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z",
-    rollBtn: "M3 5L10 12L3 19M12 5L19 12L12 19",
-    magicBtn: "M14 2L4 14H11L9 22L20 9H13Z",
-    bagBtn: "M5 8H19L21 21H3ZM8 8V4H16V8M7 14H17V18H7Z",
-    questBtn: "M5 3H19V21L12 17L5 21ZM9 8H15M9 12H13",
+    hit: 17,
+    use: 25,
+    rollBtn: 30,
+    magicBtn: 29,
+    bagBtn: 18,
+    questBtn: 19,
   };
   for (let id of pads) {
     let el = $(id);
-    if (icons[id])
-      el.insertAdjacentHTML(
-        "afterbegin",
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="' +
-          icons[id] +
-          '"/></svg>',
-      );
+    if (icons[id]) el.insertAdjacentHTML("afterbegin", glyph(icons[id]));
     let drag;
     el.addEventListener(
       "click",
@@ -167,6 +161,10 @@ function mobile() {
 function gameBack() {
   if (film) return stopFilm();
   if (editing) return endEdit();
+  if (look) {
+    look = null;
+    return playing ? menu(1) : titleScreen();
+  }
   if (playing) paused ? resume() : menu();
 }
 function migrate(s) {
@@ -203,6 +201,32 @@ function localObjects(radius) {
     }
   return a;
 }
+// Store the fixed terrain as one RGBA buffer. Player pins and discoveries stay dynamic.
+let atlasBase;
+function atlasTerrain(ctx) {
+  if (!atlasBase) {
+    const image = ctx.createImageData(N, N);
+    if (!image?.data) return false;
+    const rgb = (hex) => parseInt(hex.slice(1), 16),
+      swatches = palettes.map((a) => a.map(rgb));
+    for (let y = 0, id = 0; y < N; y++)
+      for (let x = 0; x < N; x++, id++) {
+        let color =
+          tiles[id] === "water"
+            ? 0x286491
+            : tiles[id] === "path"
+              ? 0xfacb88
+              : swatches[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
+        image.data[4 * id] = color >>> 16;
+        image.data[4 * id + 1] = (color >> 8) & 255;
+        image.data[4 * id + 2] = color & 255;
+        image.data[4 * id + 3] = 255;
+      }
+    atlasBase = image;
+  }
+  ctx.putImageData(atlasBase, 0, 0);
+  return true;
+}
 function radar(full = false) {
   if (!full && t - lastMini < 0.16) return;
   if (!full) lastMini = t;
@@ -221,24 +245,25 @@ function radar(full = false) {
     }
     return;
   }
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      let x = x0 + i,
-        y = y0 + j;
-      if (x < 0 || x >= N || y < 0 || y >= N) {
-        m.fillStyle = "#112839";
-      } else {
-        let id = y * N + x,
-          k = tiles[id];
-        m.fillStyle =
-          k === "water"
-            ? "#286491"
-            : k === "path"
-              ? "#facb88"
-              : palettes[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
+  if (!full || !atlasTerrain(m))
+    for (let j = 0; j < size; j++)
+      for (let i = 0; i < size; i++) {
+        let x = x0 + i,
+          y = y0 + j;
+        if (x < 0 || x >= N || y < 0 || y >= N) {
+          m.fillStyle = "#112839";
+        } else {
+          let id = y * N + x,
+            k = tiles[id];
+          m.fillStyle =
+            k === "water"
+              ? "#286491"
+              : k === "path"
+                ? "#facb88"
+                : palettes[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
+        }
+        m.fillRect(i * u, j * u, u, u);
       }
-      m.fillRect(i * u, j * u, u, u);
-    }
   function dot(o, color, r = 2) {
     let x = Math.floor(o.x - x0) * u,
       y = Math.floor(o.y - y0) * u;
@@ -248,7 +273,7 @@ function radar(full = false) {
     m.fillRect(x - r, y - r, 2 * r + 1, 2 * r + 1);
   }
   if (full) {
-    for (let i = 0; i < 16; i++)
+    for (let i = 0; i < zones.length; i++)
       dot(center(i), p.vis.includes(i) ? "#fff1ba" : "#8d8f9c", 4);
     for (let a of camps) dot(a, "#ffad53", 1);
     for (let a of p.plots) dot(a, "#ffe75e", 3);
@@ -266,7 +291,9 @@ function radar(full = false) {
           }[a.type] || "#dddab3",
           1,
         );
-    for (let a of units) if (alive(a)) dot(a, "#ff354b", a.j ? 1 : 2);
+    for (let a of units)
+      if (Math.abs(a.x - p.x) < 18 && Math.abs(a.y - p.y) < 18 && alive(a))
+        dot(a, a.beast ? "#b0ec85" : "#ff354b", a.j ? 1 : 2);
   }
   if (p.pin) dot(p.pin, "#ff50eb", 3);
   dot(p, "white", 3);
@@ -280,6 +307,7 @@ function pinMap(e) {
   resume();
 }
 function direction() {
+  if (p.pin && dist(p, p.pin) < 1.1) p.pin = null;
   if (!p.pin) return mission();
   let a = p.pin.x - p.x,
     b = p.pin.y - p.y;
@@ -348,19 +376,13 @@ function storagePage() {
   p.chest ??= items.map(() => 0);
   page(
     "หีบในบ้าน",
-    items
-      .map(
-        (v, i) =>
-          v +
-          " " +
-          p.inv[i] +
-          " / " +
-          p.chest[i] +
-          btn("ฝาก", "transfer(" + i + ",1)") +
-          btn("ถอน", "transfer(" + i + ",-1)") +
-          "<br>",
-      )
-      .join(""),
+    "<small>ในกระเป๋า / ในหีบ</small>" +
+      items
+        .map(
+          (v, i) =>
+            `<div class="trade">${glyph(i)}<span>${v}<br>${p.inv[i]} / ${p.chest[i]}</span>${btn("ฝาก", "transfer(" + i + ",1)", false, -1)}${btn("ถอน", "transfer(" + i + ",-1)", false, -1)}</div>`,
+        )
+        .join(""),
   );
 }
 function transfer(i, n) {

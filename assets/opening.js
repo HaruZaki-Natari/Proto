@@ -169,7 +169,7 @@ function stopFilm() {
   film = null;
   $("skip").hidden = $("subtitle").hidden = $("reel").hidden = true;
   resume();
-  note("เดินไปหามะลิทางขวาบน แล้วกดคุย");
+  note("คุยกับมะลิขวาบน • ทำเควสแรกเพื่อปลดล็อกเวท");
 }
 function cinema() {
   let f = film;
@@ -204,7 +204,10 @@ function cinema() {
 // Stage coordinates are centred on the subject. Extend the scenery on tall phones.
 function drawOpening(s, u, talking) {
   const canvas = $("reel"),
-    scale = Math.min(2, 1400 / Math.max(innerWidth, innerHeight)),
+    scale = Math.min(
+      2,
+      [840, 1200, 1440][quality] / Math.max(innerWidth, innerHeight),
+    ),
     w = Math.round(innerWidth * scale),
     h = Math.round(innerHeight * scale);
   if (canvas.width !== w || canvas.height !== h) {
@@ -219,6 +222,7 @@ function drawOpening(s, u, talking) {
     white = "#fff9ed",
     night = "#101528",
     gold = "#ffd596",
+    skinTone = ["#ffdbc4", "#eab082", "#b86e58"][p.skin],
     hair = ["#dfac54", "#b8cbe0", "#a63b46", "#28263a"][p.hair];
   g.setTransform(k, 0, 0, k, w / 2, h * 0.425);
   g.textAlign = "center";
@@ -401,6 +405,9 @@ function drawOpening(s, u, talking) {
         -13,
       );
       path("#12132e66", -11, -26, 6, -20, 11, -24, 7, -13, -4, -12);
+      if (p.cut === 1) rect(-11, -27, 22, 16, hair);
+      if (p.cut === 2) for (let d of [-1, 1]) disc(10 * d, -31, 6, 6, hair);
+      if (p.cut === 3) disc(0, -37, 7, 6, hair);
     });
   }
   function face(kind, x, y, z, flip = 1) {
@@ -409,7 +416,7 @@ function drawOpening(s, u, talking) {
       let girl = kind === "misa",
         hero = kind === "hero",
         base = girl ? "#743547" : hero ? hair : "#302738",
-        skin = "#ffdbc4",
+        skin = hero ? skinTone : "#ffdbc4",
         coat = girl ? "#f0b4a1" : hero ? "#2c3852" : "#392b3d",
         happy = ["window", "smile"].includes(s),
         angry = s === "shout";
@@ -568,6 +575,21 @@ function drawOpening(s, u, talking) {
           27,
           -13,
         );
+      if (hero && p.cut === 1) {
+        rect(-29, -22, 57, 10, base);
+        rect(-32, -14, 7, 34, base);
+        rect(27, -14, 6, 33, base);
+        rect(-29, -25, 56, 2, gold);
+      }
+      if (hero && p.cut === 2)
+        for (let d of [-1, 1]) {
+          disc(d * 29, -33, 14, 14, base);
+          rect(d * 29 - 9, -23, 18, 2, gold);
+        }
+      if (hero && p.cut === 3) {
+        disc(-9, -43, 17, 12, base);
+        rect(-20, -37, 23, 3, gold);
+      }
       if (hero && !happy)
         for (let i = 0; i < 5; i++)
           disc(
@@ -603,6 +625,7 @@ function drawOpening(s, u, talking) {
   function hand(x, y, d, watch) {
     layer(x, y, 1, () => {
       g.scale(d, 1);
+      let handTone = s === "cake" || s === "hand" ? skinTone : "#ffdbc4";
       path(
         "#db957c",
         -180,
@@ -623,7 +646,7 @@ function drawOpening(s, u, talking) {
         23,
       );
       path(
-        "#ffdbc4",
+        handTone,
         -180,
         -12,
         -57,
@@ -646,7 +669,7 @@ function drawOpening(s, u, talking) {
           1,
           () => {
             disc(15, 0, 26, 4.7, "#bf7964");
-            disc(15, -1, 26, 4.2, "#ffdbc4");
+            disc(15, -1, 26, 4.2, handTone);
           },
           0.3,
         );
@@ -1034,6 +1057,8 @@ function drawOpening(s, u, talking) {
   if (s === "walk" && u < 1) fill("rgba(9,8,24," + (1 - u) + ")");
   if (s === "temple" && q > 0.8 && opening[film.index + 1]?.shot === "end")
     fill("rgba(6,7,20," + (q - 0.8) * 5 + ")");
+  if (softFlash && ["flash", "lights", "wreck", "sky", "enter"].includes(s))
+    fill("#1a213e66");
   canvas.style.filter =
     s === "drop"
       ? "grayscale(" + Math.min(1, u * 2) + ")"
