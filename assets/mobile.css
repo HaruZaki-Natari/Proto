@@ -414,3 +414,10 @@ h3 {
 #panel button:active {
   filter: brightness(1.25);
 }
+#heroName {user-select:text; width:min(220px,85%);font:inherit;color:#fff3da;padding:7px 12px;background:#111a2a;border:1px solid #c69b62;border-radius:8px;text-align:center}
+#heroName::placeholder {color:#d0bea6}
+#reel {image-rendering:auto;pointer-events:none}
+#subtitle {background:none;color:#fffaf2;text-shadow:0 2px 5px #000,0 0 12px #000;bottom:max(6%,var(--b));width:min(91%,780px);font-size:clamp(15px,4.5vmin,25px);line-height:1.55;padding:0 4px;overflow-wrap:anywhere;pointer-events:none}
+#speaker:not(:empty){display:block;font-size:.86em;color:#ffda95;letter-spacing:.03em}
+#subtitle.epilogue {bottom:50%;transform:translate(-50%,50%);color:#f2dfc6}
+#skip {font-size:13px;padding:5px 12px;background:#12172e80;color:#fff;border:1px solid #ffffff44;box-shadow:none}

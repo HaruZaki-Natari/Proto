@@ -5,7 +5,10 @@ const store = {},
   els = {},
   noop = () => {},
   ctx = new Proxy(
-    { createRadialGradient: () => ({ addColorStop: noop }) },
+    {
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+    },
     { get: (o, k) => o[k] || noop },
   );
 global.document = {
@@ -21,6 +24,7 @@ global.innerHeight = 540;
 global.requestAnimationFrame = noop;
 vm.runInThisContext(fs.readFileSync("assets/mobile.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/frontier.js", "utf8"));
+vm.runInThisContext(fs.readFileSync("assets/opening.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/game.js", "utf8"));
 start(1, 0, 0);
 stopFilm();
@@ -182,12 +186,27 @@ for (let [w, h] of [
     rects.push([x, y, d]);
   }
 }
-playFilm();
-for (let j of [1, 4.95, 6, 10, 13.2]) {
-  t = film.at + j;
+$("heroName").value = "เรน";
+start(2, 3, 1);
+assert.equal(load(2).name, "เรน");
+assert.ok(paused && els.hud.hidden && !els.skip.hidden);
+const begin = t;
+for (const cue of opening) {
+  t = film.at + cue.duration - 0.01;
+  cinema();
+  assert.equal(film.shot, cue.shot);
+  if (cue.who === "*") assert.equal(els.speaker.textContent, "เรน");
+  t += 0.011;
   cinema();
 }
 assert.equal(film, null);
+assert.ok(!paused && !els.hud.hidden && els.reel.hidden);
+console.log("Opening seconds", t - begin);
+start(2);
+assert.equal(film, null);
+menu();
+assert.doesNotMatch(els.panel.innerHTML, /playFilm/);
+resume();
 console.log(
   "PASS: migration, camps, home upgrades, storage, 7 mobile layouts, opening",
 );

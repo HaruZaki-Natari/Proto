@@ -951,42 +951,6 @@ function skyline() {
     if (j % 5 === 0) glow(a, b, 7, "#ffbb7077");
   }
 }
-function truck(x, y, u) {
-  let v = y - 30 + u * 8;
-  person(x, v, p.hair, "#78d4cd", true);
-  box(x - 9, v - 15, 18, 10, "#47acae");
-  box(x - 6, v - 14, 12, 3, "#fff7ce");
-  box(x - 12, v - 15, 5, 12, "#773f52");
-  box(x - 7, v - 5, 14, 4, "#233350");
-  box(x - 7, v - 2, 5, 2, "#faf3df");
-  box(x + 3, v - 2, 5, 2, "#faf3df");
-  let a = x - (5.13 - u) * W * 0.44;
-  box(a - 147, y - 65, 105, 61, ink);
-  box(a - 145, y - 63, 101, 56, "#d9e2e2");
-  for (let i = 0; i < 15; i++) box(a - 144 + i * 7, y - 62, 2, 53, "#abbacd");
-  box(a - 145, y - 23, 101, 7, "#418bb1");
-  box(a - 116, y - 50, 48, 21, "#fff6da");
-  box(a - 112, y - 46, 40, 4, "#ed764e");
-  box(a - 105, y - 38, 26, 4, "#418bb1");
-  box(a - 42, y - 44, 38, 43, "#418ba4");
-  box(a - 34, y - 41, 29, 19, ink);
-  box(a - 32, y - 39, 25, 15, "#76c4dc");
-  box(a - 14, y - 18, 14, 16, "#437485");
-  box(a - 146, y - 5, 146, 9, ink);
-  for (let d of [126, 101, 24]) {
-    oval(a - d, y + 4, 10, 10, ink);
-    oval(a - d, y + 4, 5, 5, "#8395a1");
-    box(
-      a - d + Math.cos(t * 19) * 3,
-      y + Math.sin(t * 19) * 3 + 3,
-      2,
-      2,
-      "#fff",
-    );
-  }
-  box(a - 7, y - 13, 8, 6, "#fff8ca");
-  glow(a + 8, y - 10, 58, "#ffe99eae");
-}
 // Raised ground with vertical cliff faces and depth-ordered sprites.
 const hills = new Uint8Array(640 * 640);
 function elevation(x, y) {

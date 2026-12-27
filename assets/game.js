@@ -375,16 +375,17 @@ function titleScreen() {
           );
         })
         .join("<br>") +
-      "<br><br><small>OPEN WORLD　 /　 v0.0.3</small>",
+      "<br><br><small>OPEN WORLD　 /　 v0.0.4</small>",
     true,
   );
 }
-function create(n, h) {
+function create(n, h, name = "") {
   page(
     "เลือกนักเดินทาง",
+    '<input id="heroName" maxlength="18" aria-label="ชื่อตัวละคร" placeholder="ชื่อตัวละคร • ฮารุ" autocomplete="off">' +
     `<p>สีผม ${["ทอง", "เงิน", "แดง", "ดำ"][h]}</p>` +
       ["ทอง", "เงิน", "แดง", "ดำ"]
-        .map((a, i) => btn(a, `create(${n},${i})`, i === h))
+        .map((a, i) => btn(a, `create(${n},${i},$('heroName').value)`, i === h))
         .join("") +
       "<p>เลือกพรสวรรค์เริ่มต้น</p>" +
       ["นักดาบ • ดาบ +1 เมื่อปลดล็อก", "จอมเวท • เวทแรงขึ้น", "ชาวไร่ • เก็บเกี่ยวเพิ่ม"]
@@ -393,9 +394,11 @@ function create(n, h) {
       btn("กลับ", "titleScreen()"),
     true,
   );
+  $("heroName").value = name;
 }
 function start(n, h, j) {
   p = h === undefined ? load(n) : fresh(n, h, j);
+  if (h !== undefined) p.name = $("heroName")?.value?.trim() || "ฮารุ";
   prepare(p);
   walked = 0;
   encounter = null;
@@ -406,16 +409,13 @@ function start(n, h, j) {
   cd = magic = blink = arc = wave = roll = 0;
   particles = [];
   shots = [];
-  resume();
-  beep();
-  if (h !== undefined) playFilm(true);
-}
-function prologue() {
-  page(
-    "๑ • เสียงที่หายไป",
-    "<p>เมื่อระฆังกลางนครแตก เสียงของผู้คนก็หายไปจากความทรงจำ เหลือเพียงเจ้าที่ได้ยินเสียงสะท้อนจากทั้ง 16 ดินแดน</p><p>มะลิรออยู่ข้างทางด้านขวาบน เดินไปหาเธอแล้วกด <b>คุย</b> หรือออกเดินทางได้ทันที</p><small>ลากจอยซ้ายเพื่อเดิน • ลากหมัดขวาแล้วปล่อยเพื่อโจมตี • เปิดแผนที่เพื่อดูเส้นทาง</small><br>" +
-      btn("ออกเดินทาง", "resume()", true),
-  );
+  if (h !== undefined) {
+    save();
+    playFilm();
+  } else {
+    resume();
+    beep();
+  }
 }
 const finished = () => Object.values(p.quests).filter((v) => v === 2).length;
 function mission() {
@@ -715,7 +715,6 @@ function menu() {
         ? btn("ออกบ้าน", "room=null;resume()")
         : btn("ก่อสร้าง", "buildPage()")) +
       btn("จัดปุ่ม", "setupPad()", true) +
-      btn("ดูฉากเปิด", "playFilm()") +
       btn(weapons[p.weapon], "armory()") +
       btn("ความทรงจำ", "archive()") +
       `<p>แต้มทักษะ ${p.points}</p>` +
@@ -1213,6 +1212,7 @@ function controls() {
     if (playing) save();
   };
   document.onvisibilitychange = () => {
+    if (film) film.sound?.visibility(document.hidden);
     if (document.hidden && playing) {
       save();
       if (!paused) menu();
@@ -1678,6 +1678,7 @@ function draw() {
 function frame(now) {
   let dt = Math.min(0.06, (now - last) / 1000);
   last = now;
+  if (film && document.hidden) dt = 0;
   t += dt;
   if (!paused) update(dt);
   if (film) cinema();
