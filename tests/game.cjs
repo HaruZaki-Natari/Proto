@@ -25,7 +25,16 @@ global.requestAnimationFrame = noop;
 vm.runInThisContext(fs.readFileSync("assets/mobile.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/frontier.js", "utf8"));
 vm.runInThisContext(fs.readFileSync("assets/opening.js", "utf8"));
-for (const f of ["isles", "studio", "game"])
+for (const f of [
+  "isles",
+  "studio",
+  "atlas",
+  "roads",
+  "wild",
+  "station",
+  "party",
+  "game",
+])
   vm.runInThisContext(fs.readFileSync("assets/" + f + ".js", "utf8"));
 start(1, 0, 0);
 stopFilm();
@@ -124,9 +133,10 @@ for (let i = 0; i < zones.length; i++) {
   }
   assert.ok(p.cleared.includes(i));
 }
-assert.equal(finished(), 25);
-assert.equal(p.vis.length, 25);
+assert.equal(finished(), 36);
+assert.equal(p.vis.length, 36);
 travel(5);
+endFlight();
 reach("portal");
 assert.match(els.panel.innerHTML, /บทสุดท้าย/);
 for (let j = 1; j <= 3; j++) {
@@ -137,15 +147,15 @@ start(2, 2, 1);
 stopFilm();
 assert.equal(p.boss.length, 0);
 start(1);
-assert.equal(p.boss.length, 25);
-assert.equal(p.cleared.length, 25);
+assert.equal(p.boss.length, 36);
+assert.equal(p.cleared.length, 36);
 assert.equal(p.end, 3);
 assert.equal(load(3), null);
 console.log(
-  "PASS: harvesting, fishing, trade, crafting, weapons, 25 quests, 25 bosses, 75 maze floors, 3 endings, save isolation",
+  "PASS: harvesting, fishing, trade, crafting, weapons, 36 quests, 36 bosses, 108 maze floors, 3 endings, save isolation",
 );
-assert.equal(N, 800);
-assert.equal(camps.length, 225);
+assert.equal(N, 960);
+assert.equal(camps.length, 324);
 let old = migrate({
   x: 36.5,
   y: 36.5,
@@ -231,7 +241,7 @@ assert.deepEqual(p.unlocked, [4]);
 assert.equal(expandSave(newRegion(old)).x, 240.5);
 assert.equal(old.build[240 * N + 240], 1);
 assert.ok(units.some((e) => e.beast));
-assert.equal(objects.filter((a) => a.type === "obelisk").length, 25);
+assert.equal(objects.filter((a) => a.type === "obelisk").length, 36);
 let animalTest = units.find((e) => e.beast);
 p.x = animalTest.x - 1;
 p.y = animalTest.y;
@@ -271,7 +281,7 @@ assert.equal(nearest().type, "house");
 save();
 start(3);
 assert.equal(p.plots.length, 1);
-assert.equal(p.version, 4);
+assert.equal(p.version, 5);
 p.stars = 30;
 unlock(2);
 assert.equal(learn(2), 0);
@@ -352,6 +362,13 @@ for (const [i, chapter] of journey.entries()) {
   const [id, kind] = chapter;
   if (i) {
     passGate(id);
+    assert.ok(p.pin && !voyage);
+    assert.notEqual(z(), id);
+    Object.assign(p, center(id));
+    update(0.02);
+    passGate(id);
+    assert.ok(voyage);
+    endFlight();
     assert.equal(z(), id);
     assert.ok(p.vis.includes(id));
     trackStop(id, i);
@@ -420,7 +437,7 @@ for (let q of [0, 1, 2]) {
     }
   }
 }
-for (let id = 0; id < 25; id++) {
+for (let id = 0; id < 36; id++) {
   let a = center(id);
   assert.equal(zone(a.x, a.y), id);
   for (const type of [
@@ -439,5 +456,141 @@ for (let id = 0; id < 25; id++) {
     );
 }
 console.log(
-  "PASS: empty-start path, old save migration, 7 railway chapters, daily rewards, 25 settlements, graphics presets",
+  "PASS: empty-start path, old save migration, 7 railway chapters, daily rewards, 36 settlements, graphics presets",
 );
+
+// Progress and map data from a 0.0.5 slot use an 800-tile row stride.
+{
+  const oldId = 799 * 800 + 797,
+    newId = 799 * 960 + 797;
+  const old5 = {
+    ...fresh(4, 0, 0),
+    name: "ดาว",
+    version: 4,
+    pet: true,
+    build: { [oldId]: 4 },
+    plots: [{ x: 796, y: 796, w: 3, h: 4, home: oldId + 1 }],
+    camps: [oldId - 1],
+    loot: { [oldId - 2]: 123 },
+    crops: { [oldId - 3]: 456 },
+  };
+  const migrated = readBackup(JSON.stringify(old5));
+  assert.equal(migrated.version, 5);
+  assert.equal(migrated.build[newId], 4);
+  assert.equal(migrated.plots[0].home, newId + 1);
+  assert.equal(migrated.camps[0], newId - 1);
+  assert.equal(migrated.loot[newId - 2], 123);
+  assert.equal(migrated.crops[newId - 3], 456);
+  assert.equal(migrated.pets[0].kind, 3);
+  start(4, 0, 0);
+  stopFilm();
+  assert.deepEqual(p.gates, [5]);
+  assert.ok(discovered(p.x, p.y));
+  assert.ok(!discovered(880, 880));
+  mapPage();
+  showLayer(1);
+  assert.ok(chart.points.some((o) => o.type === "resource"));
+  showLayer(2);
+  focusMap();
+  const atlasCanvas = els.atlas;
+  atlasCanvas.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 300,
+    height: 300,
+  });
+  atlasCanvas.setPointerCapture = () => {};
+  const finger = (pointerId, clientX) => ({ pointerId, clientX, clientY: 150 });
+  atlasCanvas.onpointerdown(finger(1, 100));
+  atlasCanvas.onpointerdown(finger(2, 200));
+  atlasCanvas.onpointermove(finger(2, 250));
+  assert.ok(chart.span < 26);
+  atlasCanvas.onpointerup(finger(2, 250));
+  atlasCanvas.onpointermove(finger(1, 120));
+  atlasCanvas.onpointerup(finger(1, 120));
+  assert.ok(chart.x < p.x && !chart.mark);
+  focusMap(true);
+  assert.equal(chart.span, N);
+  focusMap();
+  atlasCanvas.onpointerdown(finger(1, 150));
+  atlasCanvas.onpointerup(finger(1, 150));
+  assert.ok(chart.mark);
+  resume();
+  p.vis.push(35);
+  travel(35);
+  assert.ok(p.pin && !voyage);
+  assert.equal(z(), 5);
+  Object.assign(p, center(35));
+  update(0.01);
+  assert.ok(p.gates.includes(35));
+  save();
+  start(4);
+  assert.ok(discovered(p.x, p.y));
+  for (let i = 0; i < 3; i++) {
+    p.job = i;
+    travel(5);
+    assert.ok(voyage);
+    t += 0.3;
+    travelArt();
+    endFlight();
+    assert.equal(z(), 5);
+  }
+  assert.equal(objects.filter((o) => o.type === "vista").length, 180);
+  const view = objects.find((o) => o.type === "vista" && o.i === 5);
+  restView(view);
+  panorama();
+  endView();
+  restView(view);
+  endView();
+  assert.deepEqual(p.views, [view.id]);
+  const monster = { ...center(5), sx: 250, sy: 250, hp: 2, max: 32 };
+  assert.ok(scorch(monster));
+  assert.ok(monster.dead > clock());
+  assert.equal(scorch({ ...center(5), beast: true }), false);
+  const hpBefore = p.hp;
+  shots = [{ ...center(5), dx: 0, dy: 0, life: 1, hostile: true }];
+  projectiles(0.05);
+  assert.equal(p.hp, hpBefore);
+  assert.equal(shots.length, 0);
+  p.inv[0] = 3;
+  p.inv[1] = 1;
+  p.inv[2] = 2;
+  makeLauncher();
+  toggleDarts();
+  const animal = units.find((e) => e.beast && e.kind === 4);
+  p.x = animal.x - 1;
+  p.y = animal.y;
+  cd = 0;
+  attack(0);
+  projectiles(0.05);
+  assert.ok(sleeper() === animal);
+  interact();
+  assert.equal(p.pets[0].kind, 4);
+  selectPet(0, true);
+  assert.ok(rideSpeed() > 1.5);
+  pat(0);
+  pat(0);
+  assert.equal(p.pets[0].bond, 2);
+  p.gold = 900;
+  buyPet(4);
+  assert.equal(p.gold, 900);
+  buyPet(6);
+  selectPet(1, true);
+  assert.ok(!p.riding);
+  assert.equal(p.pets.length, 2);
+  secretBazaar();
+  secretBuy(0);
+  assert.equal(p.pets[2].kind, 7);
+  p.stars = 45;
+  for (let i = 0; i < 45; i++) unlock(i);
+  assert.equal(p.nodes.length, 45);
+  assert.equal(p.stars, 0);
+  for (let i = 0; i < roadTales.length; i++) finishTale(i);
+  save();
+  start(4);
+  assert.equal(p.pets.length, 3);
+  assert.deepEqual(readBackup(JSON.stringify(p)).pets, p.pets);
+  console.log(
+    "PASS 0.0.5 migration, maps, flight, lookouts, barriers, taming, mounts, shop, 45 talents, 20 new encounters",
+  );
+}

@@ -1,0 +1,356 @@
+#panel.startScreen {
+  background: linear-gradient(155deg, #171737ed, #16273ff2);
+  border-color: #ffce76;
+  width: min(365px, 96vw);
+  padding: 20px;
+  animation: arrival 0.52s ease-out;
+}
+#panel.startScreen h1 {
+  font:
+    bold clamp(24px, 7.2vw, 39px)/1.25 Georgia,
+    serif;
+  letter-spacing: 1.5px;
+  text-shadow:
+    0 3px #9e5447,
+    0 6px #3b1d3e,
+    0 0 18px #ffc06077;
+  color: #ffdf92;
+  margin: 6px auto 0;
+}
+#panel.startScreen .homeActions > .card {
+  width: 100%;
+  margin: 4px 0;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 55px;
+  font-size: 16px;
+  gap: 12px;
+}
+#panel.startScreen .homeActions > .card .glyph {
+  width: 42px;
+  height: 42px;
+}
+#panel.startScreen .twins {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+#panel.startScreen .twins button {
+  margin: 0;
+  padding: 5px 3px;
+  font-size: 13px;
+}
+#panel .saveRow {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  gap: 5px;
+}
+#panel .saveRow button:last-child:not(:first-child) {
+  width: 60px;
+  justify-content: center;
+  padding: 4px;
+  font-size: 13px;
+}
+#panel .saveRow button:last-child:not(:first-child):after {
+  display: none;
+}
+#panel .saveRow span,
+#panel .homeActions span,
+#panel .petCard,
+#panel .tiles span {
+  overflow-wrap: anywhere;
+}
+#panel .saveRow button:first-child {
+  font-size: 14px;
+  gap: 6px;
+  padding: 3px;
+}
+#panel .saveRow .actor {
+  width: 39px;
+  height: 49px;
+}
+#panel .paper,
+.invite {
+  display: block;
+  width: 100%;
+  border: 1px solid #ecbd78;
+  border-radius: 4px;
+  background: #10192d;
+  color: #ffeacb;
+  font: inherit;
+  min-height: 46px;
+  user-select: text;
+  padding: 10px;
+  margin: 8px 0;
+  touch-action: auto;
+}
+.invite {
+  text-align: center;
+  letter-spacing: 3px;
+  font: bold 21px monospace;
+  color: #9affed;
+}
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  background: radial-gradient(ellipse, #272551, #080f23 68%);
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  animation: fadeIn 2.4s both;
+  box-shadow: none;
+  border-radius: 0;
+}
+#splash strong {
+  font: bold clamp(24px, 7vw, 49px) Georgia;
+  letter-spacing: 4px;
+  color: #ffe7a7;
+  text-shadow: 0 0 11px #f1c17587;
+  animation: arrival 1.3s;
+}
+#splash i {
+  font: 56px Georgia;
+  color: #88fbff;
+  text-shadow: 0 0 15px #88fafb;
+  animation: revolve 2.3s;
+}
+#splash small {
+  letter-spacing: 2px;
+}
+@keyframes fadeIn {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes arrival {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes revolve {
+  0% {
+    transform: scale(0.1) rotate(-180deg);
+  }
+  75% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1.6);
+  }
+}
+#returnView,
+#journeyLabel {
+  position: fixed;
+  z-index: 7;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffe494b5;
+  background: #0a162bd4;
+  color: #ffebbc;
+  font-size: 15px;
+  border-radius: 5px;
+  white-space: nowrap;
+  padding: 9px 18px;
+  min-height: 44px;
+}
+#returnView {
+  bottom: 5%;
+}
+#journeyLabel {
+  top: 5%;
+  pointer-events: none;
+  max-width: 94vw;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.petIcon {
+  width: 46px;
+  height: 42px;
+  display: inline-block;
+  background: url(pets.png) no-repeat;
+  background-size: 400% 1200%;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  flex: none;
+}
+#panel .petCard {
+  background: linear-gradient(130deg, #1b394d, #101a31);
+  border: 1px solid #847653;
+  margin: 9px 0;
+  border-radius: 5px;
+  padding: 8px;
+}
+.petCard .petIcon {
+  width: 76px;
+  height: 68px;
+}
+#panel.mapbook {
+  width: min(810px, 100%);
+  padding: 12px;
+}
+#panel.mapbook h2 {
+  margin-bottom: 0;
+}
+#panel.mapbook #atlas {
+  touch-action: none;
+  width: min(100%, 49vh, 400px);
+  border-radius: 5px;
+  image-rendering: pixelated;
+}
+.survey {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+}
+.survey section {
+  min-width: 0;
+}
+.mapTools,
+#layers {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+#panel .mapTools button,
+#panel #layers button {
+  flex: 1;
+  padding: 5px 3px;
+  font-size: 13px;
+  margin: 2px 0;
+}
+#panel .mapTools button:nth-child(-n + 2) {
+  font-size: 20px;
+  max-width: 48px;
+}
+#panel .mapTools .glyph {
+  display: none;
+}
+.fauna {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+}
+.fauna span {
+  padding: 2px 5px;
+  background: #0f1c35;
+  border: 1px solid #4c6680;
+  border-radius: 4px;
+}
+.skyTree {
+  display: grid;
+  position: relative;
+  background: radial-gradient(ellipse at top, #253765, #0b192d);
+  margin: 9px 0;
+  padding: 10px;
+  border: 1px solid #47628b;
+  border-radius: 6px;
+}
+.skyTree > div {
+  width: 85%;
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.skyTree > div:nth-child(even) {
+  margin-left: auto;
+}
+.skyTree > div + div:before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  width: 3px;
+  height: 16px;
+  background: #e7b668;
+  transform: rotate(-30deg);
+  left: 41%;
+}
+.skyTree > div:nth-child(odd):before {
+  transform: rotate(30deg);
+  left: 59%;
+}
+#panel .skyTree button {
+  flex-direction: row;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+  margin: 7px 0;
+}
+#panel .skyTree .known button {
+  opacity: 1;
+  filter: none;
+  color: #f8e9bc;
+  border-color: #55d3b8;
+  background: #185160;
+}
+#panel .skyTree .next button {
+  border-color: #ffd375;
+  box-shadow: 0 0 10px #eeb65f66;
+}
+@media (max-width: 625px) {
+  .survey {
+    grid-template-columns: 1fr;
+  }
+  #panel.mapbook #atlas {
+    width: min(100%, 44vh);
+  }
+  #panel.startScreen {
+    padding: 14px;
+  }
+}
+@media (min-width: 626px) {
+  #panel.startScreen {
+    justify-self: start;
+    margin-left: 6vw;
+  }
+  #panel.mapbook #atlas {
+    width: min(100%, 56vh);
+  }
+}
+@media (max-height: 485px) and (min-width: 500px) {
+  #panel.startScreen {
+    margin: auto;
+    width: min(94vw, 710px);
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+  }
+  #panel.startScreen h1 {
+    font-size: clamp(20px, 3.6vw, 32px);
+  }
+  #panel.startScreen .homeActions > .card {
+    min-height: 47px;
+    padding: 3px;
+    font-size: 14px;
+  }
+  #panel.startScreen .actor {
+    width: 36px;
+    height: 45px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash,
+  #splash strong,
+  #splash i,
+  #panel.startScreen {
+    animation: none;
+  }
+}

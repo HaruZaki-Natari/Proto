@@ -159,6 +159,9 @@ function mobile() {
   new ResizeObserver(arrange).observe($("hud"));
 }
 function gameBack() {
+  if (voyage) return endFlight();
+  if (vista) return endView();
+  if (!playing && !look) return titleScreen();
   if (film) return stopFilm();
   if (editing) return endEdit();
   if (look) {
@@ -201,110 +204,13 @@ function localObjects(radius) {
     }
   return a;
 }
-// Store the fixed terrain as one RGBA buffer. Player pins and discoveries stay dynamic.
-let atlasBase;
-function atlasTerrain(ctx) {
-  if (!atlasBase) {
-    const image = ctx.createImageData(N, N);
-    if (!image?.data) return false;
-    const rgb = (hex) => parseInt(hex.slice(1), 16),
-      swatches = palettes.map((a) => a.map(rgb));
-    for (let y = 0, id = 0; y < N; y++)
-      for (let x = 0; x < N; x++, id++) {
-        let color =
-          tiles[id] === "water"
-            ? 0x286491
-            : tiles[id] === "path"
-              ? 0xfacb88
-              : swatches[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
-        image.data[4 * id] = color >>> 16;
-        image.data[4 * id + 1] = (color >> 8) & 255;
-        image.data[4 * id + 2] = color & 255;
-        image.data[4 * id + 3] = 255;
-      }
-    atlasBase = image;
+function roomRadar(m) {
+  m.fillStyle = "#453142";
+  m.fillRect(0, 0, 99, 99);
+  for (let a of furniture().concat({ ...room, color: "#fff" })) {
+    m.fillStyle = a.color || "#ffbf61";
+    m.fillRect(4 + (88 * a.x) / room.w, 5 + (86 * a.y) / room.h, 6, 6);
   }
-  ctx.putImageData(atlasBase, 0, 0);
-  return true;
-}
-function radar(full = false) {
-  if (!full && t - lastMini < 0.16) return;
-  if (!full) lastMini = t;
-  let canvas = $(full ? "atlas" : "mini"),
-    m = canvas.getContext("2d"),
-    size = full ? N : 33,
-    u = full ? 1 : 3,
-    x0 = full ? 0 : Math.floor(p.x) - 16,
-    y0 = full ? 0 : Math.floor(p.y) - 16;
-  if (room && !full) {
-    m.fillStyle = "#453142";
-    m.fillRect(0, 0, 99, 99);
-    for (let a of furniture().concat({ ...room, color: "#fff" })) {
-      m.fillStyle = a.color || "#ffbf61";
-      m.fillRect(4 + (88 * a.x) / room.w, 5 + (86 * a.y) / room.h, 6, 6);
-    }
-    return;
-  }
-  if (!full || !atlasTerrain(m))
-    for (let j = 0; j < size; j++)
-      for (let i = 0; i < size; i++) {
-        let x = x0 + i,
-          y = y0 + j;
-        if (x < 0 || x >= N || y < 0 || y >= N) {
-          m.fillStyle = "#112839";
-        } else {
-          let id = y * N + x,
-            k = tiles[id];
-          m.fillStyle =
-            k === "water"
-              ? "#286491"
-              : k === "path"
-                ? "#facb88"
-                : palettes[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
-        }
-        m.fillRect(i * u, j * u, u, u);
-      }
-  function dot(o, color, r = 2) {
-    let x = Math.floor(o.x - x0) * u,
-      y = Math.floor(o.y - y0) * u;
-    m.fillStyle = "#13213b";
-    m.fillRect(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3);
-    m.fillStyle = color;
-    m.fillRect(x - r, y - r, 2 * r + 1, 2 * r + 1);
-  }
-  if (full) {
-    for (let i = 0; i < zones.length; i++)
-      dot(center(i), p.vis.includes(i) ? "#fff1ba" : "#8d8f9c", 4);
-    for (let a of camps) dot(a, "#ffad53", 1);
-    for (let a of p.plots) dot(a, "#ffe75e", 3);
-  } else {
-    for (let a of localObjects(17).concat(built()))
-      if (active(a) && a.type !== "resource" && a.type !== "farm")
-        dot(
-          a,
-          {
-            house: "#ff8156",
-            npc: "#ffe553",
-            shop: "#f5abff",
-            portal: "#56ffff",
-            chest: "#ffb342",
-          }[a.type] || "#dddab3",
-          1,
-        );
-    for (let a of units)
-      if (Math.abs(a.x - p.x) < 18 && Math.abs(a.y - p.y) < 18 && alive(a))
-        dot(a, a.beast ? "#b0ec85" : "#ff354b", a.j ? 1 : 2);
-  }
-  if (p.pin) dot(p.pin, "#ff50eb", 3);
-  dot(p, "white", 3);
-}
-function pinMap(e) {
-  let b = e.target.getBoundingClientRect();
-  p.pin = {
-    x: Math.floor(((e.clientX - b.left) * N) / b.width),
-    y: Math.floor(((e.clientY - b.top) * N) / b.height),
-  };
-  resume();
 }
 function direction() {
   if (p.pin && dist(p, p.pin) < 1.1) p.pin = null;

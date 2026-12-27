@@ -42,6 +42,8 @@ function click(v) {
 function bag() {
   id("bagBtn").click();
 }
+id("splash").click();
+click("เลือกเซฟ");
 click("4 – 6");
 assert.ok(buttons().some((b) => b.textContent.includes("ช่อง 6")));
 click("1 – 3");
@@ -111,9 +113,71 @@ assert.equal(d.querySelectorAll("#belt button").length, 4);
 bag();
 click("ระบบ");
 click("หน้าหลัก");
+click("เลือกเซฟ");
 click("ช่อง 1");
 assert.ok(id("reel").hidden);
 console.log(
   "DOM PASS creation, cosmetics, bag, video, editor, skill tree, land, quests, aim, reload",
+);
+bag();
+click("ระบบ");
+click("ชวนเพื่อน");
+assert.ok(id("joinCode"));
+click("✕");
+bag();
+click("ระบบ");
+click("หน้าหลัก");
+click("ตั้งค่า");
+click("✕");
+click("เลือกเซฟ");
+click("จัดการ");
+id("slotName").value = "ทดสอบ";
+click("บันทึกชื่อ");
+assert.equal(save().slotName, "ทดสอบ");
+click("จัดการ");
+click("คัดลอก");
+assert.ok(win.localStorage.getItem("aetherfall.0012"));
+click("จัดการ");
+click("ลบเซฟ");
+click("ยืนยันลบเซฟ");
+assert.equal(save(), null);
+click("กู้คืน");
+assert.equal(save().slotName, "ทดสอบ");
+click("หน้าหลัก");
+click("สำรองเซฟ");
+let exported = "";
+win.Backpack = { write: (data) => (exported = data) };
+click("ช่อง 1");
+assert.deepEqual(JSON.parse(exported), save());
+for (const data of [
+  "{",
+  "{}",
+  ...[
+    { hot: [] },
+    { job: 3 },
+    { inv: null },
+    { chest: {} },
+    { plots: [null] },
+    { gates: [57] },
+    { pets: [{ kind: 17 }] },
+    { name: 12 },
+    { x: -1 },
+    { version: 99 },
+  ].map((v) => JSON.stringify({ ...save(), ...v })),
+]) {
+  win.importText(data);
+  assert.equal(win.localStorage.getItem("aetherfall.0013"), null);
+  assert.deepEqual(save(), JSON.parse(exported));
+}
+win.importText(exported);
+assert.deepEqual(JSON.parse(win.localStorage.getItem("aetherfall.0013")), {
+  ...save(),
+  slot: 3,
+});
+click("ช่อง 3");
+assert.ok(id("reel").hidden);
+assert.deepEqual(errors, []);
+console.log(
+  "DOM PASS offline party menu, title, rename, duplicate, delete, restore, file round trip and invalid imports",
 );
 dom.window.close();

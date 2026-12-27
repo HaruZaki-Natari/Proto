@@ -329,3 +329,43 @@ def market(i):
 init(480,192)
 for i in range(10):offset(i%5*96,i//5*96);market(i);outline(96,96)
 save('markets')
+
+init(160,36*12)
+for i,pal in enumerate(['897a9f d4d6f6 ffffff','804147 d88045 ffb958','52323e 98553f c5855b','a13037 eb5a28 ffad47','64303b b9553c ee9e56','363760 6673a4 c4cff9','a74c2b f89136 ffd077','2b5476 3fbbae 6cfff4','563743 97514d f9bf76','1e6068 389d88 a5ffd6','282047 4a3876 9485cf','5b4579 b584e4 f7d7ff']):
+ a,b,h=pal.split(); cat=i in [3,5,6,11];ant=i in [1,9];horse=i in [4,10];dr=i==7
+ for f in range(4):
+  offset(f*40,i*36);d=[0,1,0,-1][f];y=21-abs(d)*(3 if i==0 else 1)
+  if i==8:
+   for s in [-1,1]:
+    for j in range(8):box(19+s*(7+j),y-3+j*d,2,9-j//2,b)
+   oval(19,y,8,8,a);oval(19,y+1,5,6,h);oval(19,y-6,10,8,b)
+   for s in [-1,1]:
+    line(19+s*9,y-14,19+s*7,y-10,a,3);oval(19+s*5,y-6,4,4,white);oval(19+s*5,y-6,2,3,ink);dot(18+s*5,y-7,white)
+   gem(19,y-2,2,gold,bronze);outline(40,36);continue
+  for x in (11,23):
+   for s in (-1,1):
+    u=x+2*s;v=30+2*s*d*(1 if x==11 else -1);line(u,y,u+s*d,v,a if s==-1 else b,3);box(u+s*d,v,3,2,ink)
+  if i==0:oval(8,y,4,4,white)
+  elif cat or horse or dr:
+   for j in range(10):
+    yy=y+int(math.sin(j*.5+f)*2)+j*(1 if horse else -1);oval(12-j,yy,2,3 if j<8 else 2,white if cat and j>6 else (a if horse else b))
+  oval(17,y+1,11,6,a);oval(17,y-1,11,5,b);box(11,y-5,12,2,h);box(16,y+4,8,2,white)
+  v=y-(7 if ant or horse else 4)
+  if horse:line(21,y,24,v-3,b,6);line(17,y-4,22,v-5,a,4);line(15,y-6,21,v-5,a,2)
+  for x in [22,29]:
+   if ant:
+    line(x,v-4,x-2,v-11,gold,2);box(x-5,v-9,4,2,lite);box(x-4,v-11,2,3,lite)
+   else:
+    n=13 if not i else 9;box(x,v-n,3,n,a);box(x+1,v-n+1,1,n-2,pink if not dr else gold);box(x-1,v-6,6,4,b)
+  oval(26,v,8,7,b);box(22,v-6,9,2,h);oval(31,v+3,5,3,white if i!=2 else pink);box(34,v+1,3,2,ink);box(27,v-2,3,4,ink);dot(28,v-2,white);box(24,v+2,3,1,pink)
+  if ant:
+   for j in range(4):box(10+j*3,y-3+j%2*3,2,2,white)
+  if i==2:box(32,v+2,2,6,lite);box(30,v+6,3,2,lite)
+  if i==6:
+   for j in range(3):box(10+j*3,y-5,2,4,a)
+  if dr:
+   for j in range(10):box(17-j,y-5-j+d*3,2,10-j//2,h if j%3==0 else a)
+   gem(24,v-4,2,gold,lite)
+  if i in [9,10,11]:star(9,9+d,cyan)
+  outline(40,36)
+save('pets')

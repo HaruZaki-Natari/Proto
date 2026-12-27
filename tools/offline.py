@@ -14,5 +14,7 @@ for path in assets.glob('*.js'):
     html = html.replace(f'<script src="{path.name}"></script>', '<script>'+path.read_text()+'</script>')
 assert '<script src=' not in html and '<link rel=' not in html
 assert not re.search(r'(?:src="|url[(])(?!data:)',html)
+license_text = (assets / 'peerjs-LICENSE.txt').read_text()
+html = html.replace('</html>', '<!-- PeerJS\n' + license_text + '-->\n</html>')
 Path('build').mkdir(exist_ok=True)
 Path('build/Aetherfall.html').write_text(html)

@@ -112,37 +112,6 @@ function badge(s, fn) {
 function card(preview, name, fn, selected = false, sub = "", disabled = false) {
   return `<button class="card ${selected ? "chosen" : ""}" aria-pressed="${selected}" onclick="${fn}" ${disabled ? "disabled" : ""}>${preview}<span>${name}${sub ? "<small>" + sub + "</small>" : ""}</span></button>`;
 }
-function titleScreen(second = slotPage) {
-  slotPage = second;
-  room = null;
-  playing = false;
-  look = null;
-  $("hud").hidden = true;
-  page(
-    "",
-    `<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.5</p>${btn(second ? "ช่อง 1 – 3" : "ช่อง 4 – 6", "titleScreen(" + (second ? 0 : 1) + ")", false, 24)}</div><div class="slots">${(second
-      ? [4, 5, 6]
-      : [1, 2, 3]
-    )
-      .map((n) => {
-        let s = load(n);
-        return card(
-          s ? actor(s) : glyph([23, 36, 39][(n - 1) % 3]),
-          s ? esc(s.name || "ฮารุ") : "เริ่มการเดินทาง",
-          s ? "start(" + n + ")" : "create(" + n + ",0)",
-          false,
-          "ช่อง " +
-            n +
-            (s
-              ? "　" + zones[zone(s.x, s.y)] + " · Lv." + s.level
-              : "　สร้างตัวละคร"),
-        );
-      })
-      .join("")}</div>`,
-    true,
-    "saves",
-  );
-}
 function create(n, h) {
   look = { slot: n, hair: h, skin: 0, cut: 0, outfit: 0, job: 0, name: "" };
   atelier(false);
@@ -232,6 +201,7 @@ const itemHelp = [
   "ทำเกราะหนังหรือผลึกอสูร",
 ];
 function menu(tab = 0, filter = 0, chosen = -1) {
+  if (guestMode()) return partyPage();
   const nav = ["สัมภาระ", "ตัวละคร", "ผจญภัย", "ระบบ"]
     .map((a, i) =>
       card(glyph([18, 20, 37, 26][i]), a, "menu(" + i + ")", tab === i),
@@ -280,6 +250,7 @@ function menu(tab = 0, filter = 0, chosen = -1) {
   } else if (tab === 1) {
     body =
       tiles([
+        [28, "เพื่อนสัตว์", "petPage()", p.pets.length + " ตัว"],
         [20, "แต่งตัว", "wardrobe()", outfits[p.outfit]],
         [13 + p.weapon, "อาวุธ", "armory()", weapons[p.weapon]],
         [25, "ผังทักษะ", "skillBook()", p.stars + " แต้มดาว"],
@@ -300,8 +271,8 @@ function menu(tab = 0, filter = 0, chosen = -1) {
         [36, "รถด่วน", "routePage()", p.route + "/7 ตอน"],
         [8, "ครัวรถไฟ", "orderPage()"],
         [19, "งานเสริม", "board()"],
-        [37, "แผนที่", "mapPage()", p.vis.length + "/25 เขต"],
-        [24, "ความทรงจำ", "archive()", p.book.length + "/25 หีบ"],
+        [37, "แผนที่", "mapPage()", p.vis.length + "/36 เขต"],
+        [24, "ความทรงจำ", "archive()", p.book.length + "/36 หีบ"],
         [31, "ที่ดิน", "landPage()"],
         [
           32,
@@ -309,11 +280,12 @@ function menu(tab = 0, filter = 0, chosen = -1) {
           room ? "room=null;resume()" : "buildPage()",
         ],
         [39, "เควส", "journal()"],
-        [23, "ค่ายพัก", "campList()", (p.camps?.length || 0) + "/225"],
+        [23, "ค่ายพัก", "campList()", (p.camps?.length || 0) + "/324"],
       ]) +
-      `<p>กำจัด ${p.kills}　ผู้พิทักษ์ ${p.boss.length}/25　ถ้ำ ${p.cleared.length}/25</p>`;
+      `<p>กำจัด ${p.kills}　ผู้พิทักษ์ ${p.boss.length}/36　ถ้ำ ${p.cleared.length}/36</p>`;
   } else
     body = tiles([
+      [36, "ชวนเพื่อน", "partyPage()", party.role ? "เชื่อมต่อ" : "เล่นคู่"],
       [27, "กราฟิก", "videoPage()", levels[quality]],
       [26, "จัดปุ่ม", "setupPad()"],
       [39, "เสียง", "p.sound=!p.sound;save();menu(3)", p.sound ? "เปิด" : "ปิด"],
@@ -331,7 +303,7 @@ function menu(tab = 0, filter = 0, chosen = -1) {
 function campList() {
   let known = new Set(p.camps);
   page(
-    "ค่ายพัก • " + known.size + "/225",
+    "ค่ายพัก • " + known.size + "/324",
     '<p>แตะค่ายที่ค้นพบเพื่อเดินทางฟรี</p><div class="tiles">' +
       camps
         .filter((a) => known.has(a.id))
@@ -352,12 +324,7 @@ function campList() {
 function campTrip(id) {
   let a = camps.find((a) => a.id === id);
   if (!a || !p.camps?.includes(id)) return;
-  room = null;
-  p.x = a.x;
-  p.y = a.y;
-  shots = [];
-  blink = 2;
-  resume();
+  takeFlight(a, "ค่าย • " + zones[a.i]);
 }
 const levels = ["ประหยัด", "สมดุล", "ละเอียด"];
 function videoPage() {
@@ -396,7 +363,7 @@ function videoPage() {
         27,
       ) +
       "<p>เฟรมเรตเป็นค่าเป้าหมาย ขึ้นกับอุปกรณ์และอัตรารีเฟรชหน้าจอ</p>" +
-      btn("กลับ", "menu(3)"),
+      btn("กลับ", playing ? "menu(3)" : "titleScreen()"),
   );
 }
 function configure(q, v, flash) {
@@ -412,12 +379,12 @@ function configure(q, v, flash) {
     note("บันทึกการตั้งค่าไม่ได้");
   }
   resize();
-  draw();
+  if (playing) draw();
   videoPage();
 }
 function marketSprite(x, y, i) {
   const sheet = $("markets"),
-    n = i < 16 ? 0 : i - 15;
+    n = i < 16 ? 0 : 1 + ((i - 16) % 9);
   if (sheet.naturalWidth || sheet.width) {
     oval(x, y - 1, 32, 6, "#11223d4f");
     c.drawImage(
@@ -503,6 +470,8 @@ function marker(o) {
     y = Y(o.y) - elevation(o.x, o.y);
   if (Math.abs(x - W / 2) > W * 0.46 || Math.abs(y - H / 2) > H * 0.45) return;
   const id = {
+    vista: 25,
+    bench: 23,
     resource: o.sub,
     house: 32,
     camp: 23,
@@ -563,7 +532,7 @@ function findNearby(index) {
     )
       continue;
     const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
-    if (d < distance && active(o)) {
+    if (d < distance && active(o) && discovered(o.x, o.y)) {
       best = o;
       distance = d;
     }
@@ -573,5 +542,5 @@ function findNearby(index) {
     room = null;
     resume();
     note("ปักหมุด " + Math.round(Math.sqrt(distance)) + " ช่อง");
-  }
+  } else note("ยังไม่มีจุดนี้ในพื้นที่ที่เปิดแล้ว");
 }

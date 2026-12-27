@@ -44,52 +44,23 @@ const talents = [
   "ฟื้นมานาเร็ว",
   "รับ XP เพิ่ม 25%",
 ];
-function skillBook() {
-  page(
-    "กลุ่มดาว • " + p.stars + " แต้ม",
-    "<small>เลเวลละ 2 แต้ม • เรียนจากซ้ายไปขวาในแต่ละสาย</small>" +
-      branches
-        .map(
-          (v, b) =>
-            "<h3>" +
-            v +
-            '</h3><div class="nodes">' +
-            talents
-              .slice(b * 5, b * 5 + 5)
-              .map((a, j) => {
-                let i = b * 5 + j;
-                return btn(
-                  (learn(i) ? "✓ " : j && !learn(i - 1) ? "◇ " : "＋ ") + a,
-                  "unlock(" + i + ")",
-                  learn(i),
-                  [17, 30, 16, 29, 31, 25][b],
-                );
-              })
-              .join("") +
-            "</div>",
-        )
-        .join("") +
-      "<hr>" +
-      ["คลื่น", "น้ำแข็ง", "รักษา", "ดาวตก"]
-        .map((a, j) => btn(a, "chooseSpell(" + j + ")", j === p.cast))
-        .join(""),
-  );
-}
 function unlock(i) {
   if (learn(i)) return;
   if (i % 5 && !learn(i - 1)) return note("เรียนทักษะก่อนหน้าก่อน");
   if (!p.stars) return note("เลเวลอัปเพื่อรับแต้ม");
   p.nodes.push(i);
+  if (i === 30) reveal(p.x, p.y, 14);
   p.stars--;
   save();
-  skillBook();
+  skillBook(Math.floor(i / 5));
 }
 function chooseSpell(j) {
   if (j && !learn(16 + j)) return note("เรียนสายเวทก่อน");
   p.cast = j;
-  skillBook();
+  skillBook(3);
 }
 function prepare(s) {
+  initExpedition(s);
   s.name ||= "ฮารุ";
   s.cut ??= 0;
   s.skin ??= 0;
@@ -130,11 +101,12 @@ function newRegion(s) {
   return s;
 }
 function quick(i) {
-  if (editing || paused) return;
+  if (editing || paused || guestMode()) return;
   let v = p.hot[i];
   if (v == null) return setupPad();
   if (v <= 4) {
     if (!p.unlocked.includes(v)) return armory();
+    p.dartMode = false;
     p.weapon = v;
     beep(380);
   } else if (take([[v, 1]])) {
@@ -154,6 +126,9 @@ function hotbar() {
     p.style,
     p.cast,
     p.magicLocked,
+    p.dartMode,
+    p.darts,
+    !!guestMode(),
   ].join(".");
   if (hotState === code) return;
   hotState = code;
@@ -169,12 +144,17 @@ function hotbar() {
     .join("");
   $("hud").dataset && ($("hud").dataset.style = p.style);
   const icon = $("hit").querySelector?.(".glyph");
-  if (icon) icon.outerHTML = glyph(13 + p.weapon);
-  $("attackName").textContent = weapons[p.weapon];
-  $("magicBtn").style.filter = p.magicLocked ? "grayscale(1)" : "";
-  $("spellName").textContent = p.magicLocked
-    ? "ล็อก"
-    : ["เวท", "น้ำแข็ง", "ฟื้น", "ดาวตก"][p.cast];
+  if (icon) icon.outerHTML = glyph(p.dartMode ? 16 : 13 + p.weapon);
+  $("attackName").textContent = p.dartMode
+    ? "ฝัน · " + p.darts
+    : weapons[p.weapon];
+  $("magicBtn").style.filter =
+    p.magicLocked && !guestMode() ? "grayscale(1)" : "";
+  $("spellName").textContent = guestMode()
+    ? "ช่วยสู้"
+    : p.magicLocked
+      ? "ล็อก"
+      : ["เวท", "น้ำแข็ง", "ฟื้น", "ดาวตก"][p.cast];
 }
 function setupPad() {
   page(
@@ -267,9 +247,11 @@ function charge() {
 }
 function attack(angle = null, power = 0) {
   if (room || paused || cd > 0) return;
+  if (guestMode()) return helpStrike();
+  if (p.dartMode) return fireDart(angle);
   let w = p.weapon;
   cd = [0.34, 0.48, 0.76, 0.5, 0.27][w];
-  let target = units
+  let target = nearUnits()
     .filter(
       (e) =>
         Math.abs(e.x - p.x) < 9 && alive(e) && dist(p, e) < (w === 3 ? 9 : 3),
@@ -321,6 +303,7 @@ function attack(angle = null, power = 0) {
 function castMagic() {
   let cost = 20 - 5 * learn(15);
   if (paused || room) return;
+  if (guestMode()) return helpStrike();
   if (p.magicLocked) return note("ปลดล็อกเวทเมื่อทำเควสชาวเมืองสำเร็จ หรือถึง Lv.2");
   if (magic > 0 || p.mp < cost) return;
   p.mp -= cost;
@@ -348,7 +331,7 @@ function evade() {
   roll = 1.42 - 0.5 * learn(6);
   blink = 0.28 + 0.24 * learn(7);
   dashUntil = t + 0.18 + 0.07 * learn(5);
-  if (learn(8)) strike(2, 22);
+  if (!guestMode() && learn(8)) strike(2, 22);
   if (learn(9)) p.mp = Math.min(maxmp(), p.mp + 8);
   beep(275);
 }
@@ -598,7 +581,7 @@ const tasks = [
   ["ลายเซ็นในฝุ่น", "ผ่านถ้ำเขาวงกต", "cleared", 2],
   ["นักสะสมเรื่องเหลือเชื่อ", "พบเหตุการณ์ระหว่างทาง", "events", 5],
   ["เกราะแห่งรุ่งอรุณ", "ตีเกราะถึงระดับ 3", "armor", 3],
-  ["เพื่อนต่างสายพันธุ์", "รับจิ้งจอกที่ตลาด", "pet", 1],
+  ["เพื่อนต่างสายพันธุ์", "รับเลี้ยงสัตว์หนึ่งตัว", "pets", 1],
   ["ผู้ฟังเสียงภูผา", "พิชิตผู้พิทักษ์", "boss", 5],
 ];
 function progress(k) {
@@ -768,24 +751,25 @@ function roadEvents(dt, speed) {
     }
     return;
   }
-  if (walking && dist(p, center(z())) > 10) walked += speed;
-  if (walked > 48) {
+  if (walking && dist(p, center(z())) > 14) walked += speed;
+  if (walked > 35) {
     walked = 0;
     let i = Math.floor(Math.random() * chance.length);
+    if (nextMeeting()) return;
     meet(i === p.lastEvent ? (i + 1) % chance.length : i);
   }
 }
 function wildlife() {
   for (let e of units) e.kind = e.j ? (e.i + e.j) % 6 : 6;
-  for (let y = 8; y < N - 6; y += 17)
-    for (let x = 7; x < N - 6; x += 17) {
+  for (let y = 8; y < N - 6; y += 14)
+    for (let x = 7; x < N - 6; x += 14) {
       let a = x + Math.floor(rand(x, y) * 10),
         b = y + Math.floor(rand(y, x) * 10);
       if (
         a >= N ||
         b >= N ||
         tiles[b * N + a] !== "grass" ||
-        dist({ x: a, y: b }, center(zone(a, b))) < 10
+        dist({ x: a, y: b }, center(zone(a, b))) < 11
       )
         continue;
       let beast = rand(a, b) > 0.43,
@@ -797,7 +781,9 @@ function wildlife() {
         sy: b,
         i: zone(a, b),
         j: 8,
-        kind: Math.floor(rand(a, b, 1) * (beast ? 4 : 6)),
+        kind: beast
+          ? fauna(zone(a, b))[Math.floor(rand(a, b, 1) * 5)]
+          : [0, 1, 2, 3, 4, 5, 7, 8, 9][Math.floor(rand(a, b, 1) * 9)],
         beast,
         hp,
         max: hp,
@@ -815,35 +801,6 @@ function wander(e, d, dt) {
   e.x = clamp(e.x + Math.cos(angle) * v, 0.4, N - 0.4);
   e.y = clamp(e.y + Math.sin(angle) * v, 0.4, N - 0.4);
 }
-function animal(e, x, y) {
-  let k = e.kind,
-    a = ["#ede6db", "#b86a43", "#825344", "#e68437"][k],
-    b = y - 12 - Math.round(Math.abs(Math.sin(t * 5 + e.sx)) * (k ? 2 : 6));
-  oval(x, y, 12, 4, "#1d253955");
-  for (let j of [-1, 1])
-    box(x + j * 6, b + 7, 3, 5 + Math.round(j * Math.sin(t * 7) * 2), ink);
-  oval(x, b + 4, 11, 6, a);
-  box(x + 2, b - 6, 11, 12, a);
-  box(x + 10, b, 5, 5, "#ffdab0");
-  box(x + 9, b - 3, 2, 3, ink);
-  box(x + 14, b, 2, 2, ink);
-  for (let j of [3, 9]) {
-    box(x + j, b - (k ? 10 : 16), 3, k ? 5 : 11, a);
-    if (!k) box(x + j + 1, b - 14, 1, 6, "#ffaaa7");
-    if (k === 1) {
-      box(x + j, b - 16, 2, 8, ink);
-      box(x + j - 3, b - 13, 4, 2, ink);
-    }
-  }
-  if (k === 2) box(x + 12, b + 2, 2, 5, "#fff4ba");
-  if (k === 3) {
-    oval(x - 12, b, 8, 4, a);
-    box(x - 20, b - 3, 5, 5, "#fffbd5");
-  }
-  if (k === 1)
-    for (let j = 0; j < 3; j++)
-      box(x - 7 + j * 3, b + 2 - (j % 2) * 2, 2, 2, "#fff2c9");
-}
 function demon(e, x, y) {
   let k = e.kind,
     b = y - 14 + Math.round(Math.sin(t * 5 + e.sx) * 2);
@@ -854,9 +811,10 @@ function demon(e, x, y) {
     return true;
   }
   if (e.beast) {
-    animal(e, x, y);
+    wildSprite(e, x, y);
     return true;
   }
+  if (k >= 7) return fiend(e, x, b);
   if (!k) return false;
   let a = [
     "",
@@ -876,7 +834,7 @@ function demon(e, x, y) {
     for (let j = 0; j < 5; j++) {
       let angle = j * 1.257 + t * (rage ? 2 : 1);
       worldIcon(
-        [25, 39, 6, 27, 2, 9, 36, 27, 21][e.i - 16],
+        [25, 39, 6, 27, 2, 9, 36, 27, 21][(e.i - 16) % 9],
         x + 35 * Math.cos(angle),
         b + 24 * Math.sin(angle),
         12,
@@ -995,7 +953,7 @@ function skyline() {
   }
 }
 // Raised ground with vertical cliff faces and depth-ordered sprites.
-const hills = new Uint8Array(800 * 800);
+const hills = new Uint8Array(960 * 960);
 function elevation(x, y) {
   return hills[Math.floor(y) * N + Math.floor(x)] || 0;
 }
@@ -1095,7 +1053,7 @@ function visitShrine(i) {
     p.inv[6]++;
     save();
     note("ปลุกศิลาดาว • +1 ผลึก +1 แต้มดาว");
-  } else note("ศิลาดาว " + p.relics.length + "/25");
+  } else note("ศิลาดาว " + p.relics.length + "/36");
 }
 function noise(x, y, size, seed) {
   let a = Math.floor(x / size),
@@ -1120,7 +1078,7 @@ function lakes(x, y, i) {
     [
       0.65, 0.69, 0.62, 0.58, 0.71, 0.68, 0.66, 0.72, 0.52, 0.6, 0.55, 0.79,
       0.48, 0.63, 0.72, 0.66, 0.65, 0.6, 0.69, 0.55, 0.68, 0.56, 0.7, 0.69,
-      0.57,
+      0.57, 0.65, 0.69, 0.64, 0.5, 0.54, 0.72, 0.66, 0.62, 0.52, 0.72, 0.63,
     ][i]
   );
 }

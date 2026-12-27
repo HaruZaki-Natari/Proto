@@ -1,5 +1,16 @@
 package io.github.haruzakinatari.aetherfall;
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import android.os.Build;
 import android.view.View;
 import android.view.WindowInsets;
@@ -17,8 +28,18 @@ public final class Game extends Activity {
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
-        view.getSettings().setBlockNetworkLoads(true);
+        view.getSettings().setBlockNetworkLoads(false);
+        view.getSettings().setAllowFileAccessFromFileURLs(false);
+        view.getSettings().setAllowUniversalAccessFromFileURLs(false);
+        view.addJavascriptInterface(new BackupPicker(), "Backpack");
         view.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri.toString().startsWith("file:///android_asset/") ||
+                        ("https".equals(uri.getScheme()) && "0.peerjs.com".equals(uri.getHost()))) return null;
+                return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) { return true; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
         });
         FrameLayout frame = new FrameLayout(this);
@@ -38,6 +59,79 @@ public final class Game extends Activity {
         setContentView(frame);
         immersive();
         view.loadUrl("file:///android_asset/index.html");
+    }
+    private static final int READ = 41, WRITE = 42, LIMIT = 1500000;
+    private byte[] pending;
+    private boolean choosing;
+    private final class BackupPicker {
+        @JavascriptInterface public void write(String data) {
+            runOnUiThread(() -> choose(data));
+        }
+        @JavascriptInterface public void copyInvite(String code) {
+            if (code == null || !code.matches("[A-Z2-9]{10}")) return;
+            runOnUiThread(() -> {
+                android.content.ClipboardManager clip = getSystemService(android.content.ClipboardManager.class);
+                clip.setPrimaryClip(android.content.ClipData.newPlainText("Aetherfall", code));
+            });
+        }
+        @JavascriptInterface public void read() {
+            runOnUiThread(() -> choose(null));
+        }
+    }
+    private void choose(String data) {
+        if (choosing) return;
+        pending = data == null ? null : data.getBytes(StandardCharsets.UTF_8);
+        if (pending != null && pending.length > LIMIT) {
+            pending = null;
+            view.evaluateJavascript("note('ไฟล์ใหญ่เกินไป')", null);
+            return;
+        }
+        Intent pick = new Intent(data == null ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType(data == null ? "*/*" : "application/json");
+        if (data != null) pick.putExtra(Intent.EXTRA_TITLE, "Aetherfall-" + System.currentTimeMillis() + ".json");
+        try {
+            choosing = true;
+            startActivityForResult(pick, data == null ? READ : WRITE);
+        } catch (RuntimeException failure) {
+            choosing = false;
+            pending = null;
+            view.evaluateJavascript("note('เปิดแอปจัดการไฟล์ไม่ได้')", null);
+        }
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != WRITE && code != READ) return;
+        byte[] outgoing = pending;
+        pending = null;
+        choosing = false;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) return;
+        new Thread(() -> {
+            try {
+                if (code == WRITE && outgoing != null) {
+                    try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                        stream.write(outgoing);
+                    }
+                    postResult("note('ส่งออกเซฟแล้ว')");
+                } else if (code == READ) {
+                    try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int count;
+                        while ((count = stream.read(buf)) != -1) {
+                            if (bytes.size() + count > LIMIT) throw new java.io.IOException();
+                            bytes.write(buf, 0, count);
+                        }
+                        postResult("importText(" + JSONObject.quote(bytes.toString("UTF-8")) + ")");
+                    }
+                } else throw new java.io.IOException();
+            } catch (Exception failure) { postResult("note('ทำรายการไม่ได้ โปรดลองเลือกไฟล์อีกครั้ง')"); }
+        }).start();
+    }
+    private void postResult(String js) {
+        runOnUiThread(() -> { if (!isDestroyed()) view.evaluateJavascript(js, null); });
     }
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
