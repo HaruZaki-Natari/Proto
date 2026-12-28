@@ -1576,32 +1576,7 @@ function tile(x, y) {
   box(a, b, T, T, pal[1]);
   if (water) {
     if (x === 0 || x === N - 1 || y === 0 || y === N - 1) return seaTile(x, y);
-    box(a, b, T, T, "#246889");
-    if (quality === 2) {
-      let v = clamp((Math.abs(p.time - 12) - 3) / 3, 0, 1);
-      for (let j = 0; j < 4; j++) {
-        let d = Math.sin(t * 1.7 + y + j),
-          h = 2 + j * 7;
-        box(
-          a + 8 + 5 * d,
-          b + h,
-          5 + j * 2,
-          1,
-          v > 0.4 ? "#f6cb9069" : "#b0ffff69",
-        );
-        box(a + 11 + 6 * d, b + h + 1, 8, 2, "#3aa1ac4a");
-      }
-    }
-    for (let j = 0; j < 6; j++) {
-      let f = rand(x, y, j);
-      box(
-        a + Math.floor((f * 31 + t * 4) % 26),
-        b + j * 5,
-        3 + j,
-        1,
-        j % 2 ? "#4faeb5" : "#318298",
-      );
-    }
+    lakeLight(a, b, x, y);
     for (let [u, v] of [
       [0, 1],
       [1, 0],
@@ -1668,8 +1643,14 @@ function tree(x, y, i, id) {
       box(a - h, b - q * 3 - 3, h * 2, 7, cols[q + (j > 14 ? 1 : 0)]);
       box(a - h + 3, b - q * 3 - 5, h * 2 - 6, 11, cols[q + (j > 14 ? 1 : 0)]);
     }
-    box(a - 4, b - 10, 4, 2, cols[4]);
-    box(a + 2, b - 8, 2, 2, cols[4]);
+    const edge = skyFrame && skyFrame.dir > 0 ? -1 : 1;
+    box(a + edge * 3 - 2, b - 10, 4, 2, cols[4]);
+    box(a - edge * 3, b - 8, 2, 2, cols[4]);
+    if (quality && skyFrame && j > 12 && j % 2) {
+      const u = a + edge * (w - 3);
+      box(u - 2, b - 9, 4, 2, skyFrame.beam + "91");
+      if (j > 20) box(a - 2, b - 11, 5, 1, skyFrame.glint + "cd");
+    }
   }
 }
 function house(x, y, i) {
@@ -1713,7 +1694,7 @@ function renderObject(o) {
   let x = X(o.x),
     y = Y(o.y),
     i = o.i;
-  oval(x + 7, y + 2, 18, 6, "#15323855");
+  oval(x, y + 1, 12, 4, "#1529384d");
   switch (o.type) {
     case "venue":
       return facade(o, x, y);
@@ -1933,9 +1914,11 @@ function monster(e) {
   box(x - 10 * s, b - 8 * s, Math.ceil((e.hp / e.max) * 20 * s), 3, "#ff7860");
 }
 function draw() {
+  beginDaylight();
   if (room) {
     $("boss").hidden = true;
-    return interior();
+    interior();
+    return roomLight();
   }
   ensureView();
   cx = Math.round(p.x * T - W / 2);
@@ -2006,6 +1989,7 @@ function draw() {
     if (o.type === "citizen" && dist(o, p) < 0.65) c.globalAlpha = 0.58;
     if (o.type) renderObject(o);
     else monster(o);
+    if (quality) eaves(o, X(o.x), Y(o.y));
     c.restore();
   }
   aftermath();
@@ -2040,28 +2024,21 @@ function draw() {
     ranchArt(x, y);
     fieldFX(x, y);
   }
-  battleFlourish(list, x, y);
-  personalArt(x, y);
-  bossHUD(list);
-  battleInfo();
   if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
   for (let s of shots) bolt(s);
   for (let v of particles)
     box(X(v.x), Y(v.y) - elevation(v.x, v.y) - 10, 3, 3, v.color);
   lighting(list, x, y);
-  motes();
   ambient();
+  weatherArt();
+  regionalDrift();
+  battleFlourish(list, x, y);
+  personalArt(x, y);
+  bossHUD(list);
+  battleInfo();
   let focus = nearest();
   if (focus && !aim && !vista && !gathering && arc <= 0 && wave <= 0)
     marker(focus);
-  if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
-  if (p.weather === 1)
-    for (let j = 0; j < [38, 100, 156][quality]; j++) {
-      let u = (j * 101 + t * 9) % W,
-        v = (j * 57 + t * 210) % H;
-      box(u, v, 1, 7, "#c5e6fd99");
-      if (quality === 2 && j % 8 === 0) oval(u, H - v, 3, 1, "#d9ffff55");
-    }
 }
 let nextPaint = 0;
 function frame(now) {

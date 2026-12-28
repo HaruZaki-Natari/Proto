@@ -965,6 +965,7 @@ function terrain(x, y) {
   c.translate(0, -h);
   tile(x, y);
   pavingArt(x, y, a, b, zone(x, y));
+  groundLight(x, y, a, b);
   if (h > v) {
     box(a, b + 32, 32, h - v, "#654452");
     box(a, b + 32, 32, Math.min(h - v, 4), "#ac7658");

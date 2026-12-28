@@ -449,10 +449,10 @@ function interior() {
     box(x, Y(0) - 40, 28, 37, "#c38756");
     if (i % 4 === 2) {
       box(x, Y(0) - 38, 28, 30, ink);
-      box(x + 3, Y(0) - 35, 22, 23, "#8edcda");
+      box(x + 3, Y(0) - 35, 22, 23, skyFrame.window);
       box(x + 12, Y(0) - 36, 3, 27, "#74443d");
       box(x, Y(0) - 24, 28, 3, "#74443d");
-      glow(x + 12, Y(0), 52, "#ffdf8380");
+      if (quality) glow(x + 12, Y(0), 45, skyFrame.window + "55");
     }
     for (let j = 0; j < h * 2; j++) {
       let y = Y(j / 2);
@@ -462,6 +462,7 @@ function interior() {
       box(x + 2, y + 3, 1, 2, "#794337");
     }
   }
+  windowBeams(w);
   for (let j = 0; j < 4; j++)
     box(
       X(w / 2) - 80 + j * 4,

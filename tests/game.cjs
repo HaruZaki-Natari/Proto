@@ -1945,3 +1945,64 @@ console.log(
     "PASS Web Audio voice routing, music transitions and mute with a mock context",
   );
 }
+
+// 0.0.12. Exercise the light model independently of the display frame rate.
+{
+  assert.equal(districtLight.length, 36);
+  assert.equal(new Set(districtLight.map((v) => v.night)).size, 36);
+  const sample = (hr, weather = 0) => {
+    p.time = hr;
+    p.weather = weather;
+    return beginDaylight();
+  };
+  for (let i = 0; i < 36; i++) {
+    Object.assign(p, center(i));
+    assert.equal(sample(12).kind, districtLight[i].kind);
+    const am = sample(7),
+      noon = sample(12),
+      pm = sample(17),
+      night = sample(0);
+    assert.ok(am.dx < 0 && Math.abs(noon.dx) < 1e-9 && pm.dx > 0);
+    assert.ok(am.dy > noon.dy && pm.shade > noon.shade);
+    assert.ok(night.lamp === 1 && noon.lamp === 0 && night.dark === 1);
+    assert.equal(night.lake, sample(24).lake);
+    assert.ok(Math.abs(night.dx - sample(24).dx) < 1e-9);
+    assert.ok(sample(17, 1).shade < pm.shade && sample(7, 2).lit < am.lit);
+    for (const h of [0, 4.5, 6, 7.5, 12, 16.7, 18, 19, 23.99]) {
+      const a = sample(h),
+        b = sample(h + 0.001);
+      for (const k of ["dx", "dy", "dark", "shade", "lamp", "gold"])
+        assert.ok(Math.abs(a[k] - b[k]) < 0.01, k + " at " + h);
+    }
+  }
+  for (const v of [0, 80, 160, 321, 479.9, 639, 959]) {
+    for (let u = 160; u < N; u += 160) {
+      for (const k of ["sun", "night", "water"]) {
+        const left = localSky(u - 0.00001, v)[k],
+          right = localSky(u + 0.00001, v)[k];
+        for (const bit of [0, 8, 16])
+          assert.ok(
+            Math.abs(((left >> bit) & 255) - ((right >> bit) & 255)) <= 1,
+          );
+      }
+    }
+  }
+  Object.assign(p, center(5));
+  room = null;
+  let canvases = 0;
+  document.createElement = () => {
+    canvases++;
+    return { getContext: () => ctx };
+  };
+  for (quality of [0, 1, 2, 1]) {
+    sample(22);
+    draw();
+    assert.equal(canvases, quality ? 2 : 0);
+    if (quality)
+      assert.equal(shadeCanvas.width, Math.ceil(W / (quality === 1 ? 3 : 2)));
+  }
+  delete document.createElement;
+  console.log(
+    "PASS 36 district skylights, border gradients, dawn, sunset, midnight, weather and reusable night buffers",
+  );
+}

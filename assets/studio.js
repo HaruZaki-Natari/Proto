@@ -467,30 +467,6 @@ function battleInfo() {
   c.restore();
 }
 // Landmark lights and local weather stay inside the camera bounds.
-function motes() {
-  const zoneId = z();
-  if (!quality || p.weather === 1) return;
-  for (let i = 0; i < (quality === 2 ? 24 : 10); i++) {
-    const x = (rand(i, 2) * W + t * ((i % 5) + 7)) % W,
-      y = (rand(i, 9) * H + t * ((i % 4) + 8)) % H;
-    if ([4, 18, 24].includes(zoneId)) {
-      box(x, y, 4, 2, "#ffc3d5");
-      box(x + 1, y + 1, 2, 2, "#ef87ac");
-    } else if ([1, 16].includes(zoneId)) box(x, y, 2, 2, "#e8fcffd9");
-    else if (zoneId === 19 && i % 3 === 0) {
-      let v = H - y;
-      box(x, v, 6, 8, "#ff7553");
-      box(x + 1, v, 4, 7, "#ffdc82");
-      glow(x + 3, v + 4, 15, "#ff94366b");
-    } else if (zoneId === 22) {
-      box(x, y, 6, 4, "#fff1bd");
-      box(x + 1, y + 1, 4, 1, "#be7e68");
-    } else if (zoneId === 23) {
-      box(x, H - y, 2, 3, "#ffcf75");
-      if (i % 3 === 0) glow(x, H - y, 9, "#ff84365c");
-    }
-  }
-}
 function marker(o) {
   if (o.type === "venue") return;
   const x = X(o.x),

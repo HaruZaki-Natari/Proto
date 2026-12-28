@@ -758,7 +758,7 @@ function renderSite() {
     box(u, y - 8, 31, 6, "#542f3c");
     if ((j + i) % 3 === 0) {
       box(u + 2, y - 47, 26, 33, ink);
-      box(u + 5, y - 44, 20, 27, p.time > 18 ? "#91628f" : "#96dfda");
+      box(u + 5, y - 44, 20, 27, skyFrame.window);
       box(u + 14, y - 45, 2, 29, ink);
       box(u + 3, y - 35, 22, 2, ink);
       for (let s of [2, 23]) box(u + s, y - 48, 6, 34, trim);
@@ -777,6 +777,7 @@ function renderSite() {
       box(u + 3, v + 6, 12, 1, "#2a122b44");
     }
   }
+  windowBeams(14, i);
   for (let k = 0; k < 3; k++)
     box(
       x + 182 + k * 4,

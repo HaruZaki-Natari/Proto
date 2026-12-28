@@ -10,7 +10,7 @@ d8 --min-api 26 --lib "$ANDROID_JAR" --output "$OUT" "$OUT/activity.jar"
 aapt package -f -M AndroidManifest.xml -S res -A assets -I "$ANDROID_JAR" -F "$OUT/base.apk"
 (cd "$OUT" && aapt add base.apk classes.dex)
 zipalign -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
-APK=build/Aetherfall-0.0.11.apk
+APK=build/Aetherfall-0.0.12.apk
 apksigner sign --ks "$KEYSTORE" --ks-pass env:SIGN_PASS --out "$APK" "$OUT/aligned.apk"
 apksigner verify --verbose "$APK"
 aapt dump badging "$APK" | head -12

@@ -1,12 +1,20 @@
 # Aetherfall • เศษเสียงแห่งระฆัง
 
-[ดาวน์โหลด APK 0.0.11](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.11/Aetherfall-0.0.11.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.11.apk.sha256)
+[ดาวน์โหลด APK 0.0.12](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.12/Aetherfall-0.0.12.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.12.apk.sha256)
 
 ![ถนนในธารมรกต สะพานไม้กลางฝน และปากอุโมงค์ประจำเขต](crossings.png)
 
 [ชมภาพเคลื่อนไหวจากเกม](adventure.gif)
 
 เกมผจญภัย Pixel Art ภาษาอังกฤษและไทย เปลี่ยนภาษาได้ที่หน้าไตเติล **English → ไทย** เล่นคนเดียวได้แบบออฟไลน์บน Android 8 ขึ้นไปที่ใช้ WebView รุ่นใหม่ สำรองเซฟแล้วติดตั้ง APK ทับแอปเดิมเพื่อรักษาเซฟ หรือเปิด `assets/index.html` ในเบราว์เซอร์เพื่อเล่นเวอร์ชันเว็บ เซฟของทั้งสองแบบแยกกัน
+
+## แสงเหนือธารมรกตใน 0.0.12
+
+![ธารมรกตมุมเดิม ยามเช้า เที่ยง เย็น และกลางคืน](light.png)
+
+- ภาพเรียงจากซ้ายไปขวา แถวบนเป็นช่วงเช้าและเที่ยง แถวล่างเป็นช่วงเย็นและกลางคืน เงาอาคาร ต้นไม้ และตัวละครหมุนตามดวงอาทิตย์และดวงจันทร์ เวลาในเกมยังเดินครบวันใน 24 นาที
+- แต่ละเขตมีโทนแสงและสีผิวน้ำของตัวเอง แสงค่อย ๆ เปลี่ยนข้ามเขต บางเขตมีม่านแสงเหนือ เกล็ดหิมะ ละอองเรืองแสง โคมลอย หรือสะเก็ดไฟ เมื่อฝนตกมีแอ่งน้ำและระลอกคลื่น
+- เลือกกราฟิกระดับกลางขึ้นไปเพื่อเห็นเงาทอด แสงลอดหน้าต่างและหมอกเคลื่อนที่ ระดับสูงเพิ่มเงาสะท้อนต้นไม้ในน้ำและแสงลอดใบไม้ ระดับประหยัดยังคงสีตามเขตและเวลา
 
 ## ที่นั่งริมโคมใน 0.0.11
 
@@ -55,6 +63,6 @@ The Android app loads bundled Canvas and JavaScript assets in a Java WebView. So
 - Run `python tools/pixel.py` to regenerate the sprite sheets or `python tools/offline.py` to generate the standalone web edition in `build/Aetherfall.html`.
 - Use a JDK and Android build tools with aapt, d8, zipalign and apksigner. Set `ANDROID_JAR` to an Android 35 platform jar, `KEYSTORE` to your private signing keystore outside the repository and `SIGN_PASS` to its password. Run `sh build.sh`. Use a single signing key with the same password and keep a private backup for future upgrades.
 
-The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.11`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
+The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.12`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
 
 English is the initial language and Thai can be selected on the title screen. Buildings use shared layouts with regional furnishing variations. Each district adds a scheduled household. Street crowds follow simpler routes. Co-op runs during a hosted session.

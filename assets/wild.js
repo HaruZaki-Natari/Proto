@@ -509,33 +509,6 @@ function ambient() {
       );
     }
   }
-  if (!quality) return;
-  let night = p.time < 6 || p.time >= 18;
-  for (let j = 0; j < (quality === 2 ? 14 : 6); j++) {
-    let x =
-        ((((rand(j, 2) * W + Math.sin(j + t * 0.5) * 22 - cx * 0.65) %
-          (W + 60)) +
-          W +
-          60) %
-          (W + 60)) -
-        25,
-      y =
-        ((((rand(j, 3) * H + Math.cos(j * 2 + t * 0.7) * 12 - cy * 0.65) %
-          (H + 60)) +
-          H +
-          60) %
-          (H + 60)) -
-        25;
-    if (night) {
-      glow(x, y, 8, "#dbff786e");
-      box(x, y, 2, 2, "#ffffae");
-    } else {
-      let w = 1 + Math.round(2 * Math.abs(Math.sin(t * 8 + j)));
-      for (let d of [-1, 1])
-        box(x + d * w, y, 2, 3, j % 2 ? "#ffbad9" : "#fffaaa");
-      box(x + 1, y, 1, 3, ink);
-    }
-  }
 }
 function park(k, x, y) {
   if (k === "fountain") {
