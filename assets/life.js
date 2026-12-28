@@ -1072,6 +1072,11 @@ function lifeArt(o, x, y) {
           : Math.sign(Math.cos(streetTime * 0.39 + j)) || 1,
       );
       c.restore();
+      if (o.tag === "buyer" && ld("sold") && clock() % 0.96 > 0.55) {
+        worldIcon(8, x - 9, y - 15, 12);
+        if (dist(o, p) < 5)
+          smallCaption(x, y - 46, dual("ของร้านนี้ดีจริง", "I’ll be back!"));
+      }
     }
   }
 }

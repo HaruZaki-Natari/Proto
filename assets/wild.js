@@ -206,7 +206,10 @@ function petPage(i = p.buddy) {
       " · " +
       p.pets.length +
       " ♥",
-    "<small>" +
+    (i === p.buddy && a
+      ? btn(dual("เล่นกับคู่หู", "Play together"), "playBuddy()", true, 39)
+      : "") +
+      "<small>" +
       dual(
         "สกิลคู่หูอยู่ที่ปุ่มคำสั่ง • เร่งฝีเท้าขณะขี่ ดมกลิ่นหาสัตว์ คุ้มกันลดความเสียหาย มังกรพ่นไฟได้",
         "Open Skills for sprint, scent tracking and guard. Dragons breathe fire instead of guarding.",

@@ -136,6 +136,7 @@ function aimControls() {
     if (paused || room || aim) return;
     cancelWork();
     b.setPointerCapture(e.pointerId);
+    guardStart = t;
     if (p.mode) {
       held = true;
       attack();
@@ -222,6 +223,8 @@ function attack(angle = null, power = 0) {
   );
   if (ld("handle") === 2) dmg = Math.max(1, dmg - 2);
   dmg += gearStat(0) + gearStat(8) + gearStat(11) + 5 * Number(fed(3));
+  const move = windWeapon(dmg, power, target);
+  dmg = move.damage;
   beep(130 + w * 42 + power * 130);
   if (w === 3) {
     for (let a of learn(13) ? [-0.18, 0, 0.18] : [0])
@@ -232,6 +235,7 @@ function attack(angle = null, power = 0) {
         dy: Math.sin(heading + a),
         life: 1 + power * 0.65 + 0.25 * learn(57),
         dmg,
+        move,
         blast: !!learn(59) || (learn(14) && power > 0.95),
       });
     return;
@@ -241,7 +245,15 @@ function attack(angle = null, power = 0) {
     power * 0.78 +
     0.4 * (w === 4 ? learn(72) : learn(48));
   if (ld("handle") === 1) reach += 0.35;
-  strike(reach, dmg, p, w === 2 || (w === 4 && learn(4)) ? null : heading);
+  if (move.j === 3 && power >= 0.5) reach += 1.45;
+  strike(
+    reach,
+    dmg,
+    p,
+    w === 2 || (w === 4 && learn(4)) ? null : heading,
+    null,
+    move,
+  );
 }
 function castMagic() {
   let cost = 20 - 5 * learn(15);
@@ -279,6 +291,7 @@ function evade() {
     length = Math.hypot(x, y);
   dodgeX = length > 0.1 ? x / length : facingNorth ? 0 : face;
   dodgeY = length > 0.1 ? y / length : facingNorth ? -1 : 0;
+  preciseDash();
   roll = 1.42 - 0.19 * learn(50) - 0.5 * learn(6);
   blink = 0.28 + 0.24 * learn(7);
   dashUntil = t + 0.18 + 0.05 * learn(51) + 0.07 * learn(5);
@@ -321,9 +334,14 @@ function combatFX(x, y) {
     chargeArt(x, y, q);
   }
   if (arc > 0) {
-    let col = ["#ffda83", "#baffea", "#ff9544", "#8cf8ef", "#fff5b7"][w];
+    let col =
+      heirloomTint[boundWeapon()] ||
+      ["#ffda83", "#baffea", "#ff9544", "#8cf8ef", "#fff5b7"][w];
     for (let i = 0; i < 24; i++) {
-      let b = heading + 1.15 - arc * 8 + i * 0.055,
+      let b =
+          heading +
+          (combo % 2 ? 1 : -1) *
+            (1.15 - arc * 8 + i * (combo % 3 === 0 ? 0.082 : 0.055)),
         r = [44, 69, 50, 24, 30][w];
       box(x + Math.cos(b) * r, y - 9 + Math.sin(b) * r, 2 + (i % 4), 3, col);
     }

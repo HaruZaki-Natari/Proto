@@ -301,7 +301,22 @@ function visitPatrol(o) {
   const a = center(o.i);
   page(
     o.label,
-    "<p>" +
+    (o.role === 3 && ld("gift" + o.i) && !ld("coat" + o.i)
+      ? ld("gift" + o.i) < p.day
+        ? btn(
+            dual("รับเสื้อเย็บมือ", "Take handmade coat"),
+            "collectCoat(" + o.i + ")",
+            true,
+            20,
+          )
+        : "<p>" +
+          dual(
+            "พรุ่งนี้ฉันจะเย็บเสื้อให้ ขอบใจที่ช่วยนะ",
+            "Come back tomorrow. I’m sewing you a thank-you gift.",
+          ) +
+          "</p>"
+      : "") +
+      "<p>" +
       quote +
       "</p><p>" +
       status +
@@ -340,6 +355,9 @@ function intercept(i, friend = false) {
   p.assists[i] = q.epoch;
   p.escorts[i] = Math.round(q.sec * 100);
   p.catches++;
+  if (!ld("gift" + i)) p.life["gift" + i] = p.day;
+  p.life["alarm" + i] = 0;
+  gainLife("fame");
   p.gold += 18;
   xp(10);
   save();

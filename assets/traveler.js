@@ -120,6 +120,20 @@ function figure(
   );
   if (o.race === 16) c.globalAlpha *= 0.77;
   if (wingRace(o.race) || o.back) featherArt(o);
+  if (o === p && !seated && !room && o.scarf) {
+    const colors = fabrics[(o.scarf - 1) % fabrics.length];
+    for (let u = 0; u < (walk ? 16 : 10); u++) {
+      let v =
+        -17 +
+        Math.round(
+          Math.sin(t * (walk ? 9 : 3) - u * 0.42) * 1.5 +
+            u * (walk ? 0.18 : 0.62),
+        );
+      box(-6 - u, v, 2, 5, ink);
+      box(-6 - u, v + 1, 2, 3, colors[0]);
+      box(-6 - u, v + 1, 2, 1, colors[1]);
+    }
+  }
   const tx = headCol(o) * 32,
     ty = (o.outfit * 6 + pose) * 40;
   if (mounted) {
@@ -198,6 +212,17 @@ function figure(
         48,
         48,
       );
+  if (o === p && !o.hat && !north && walk && !mounted) {
+    const col = ["#ffae46", "#ced8ed", "#ae4a39", "#3b3248"][o.hair];
+    for (let k = 0; k < 5; k++)
+      box(
+        -10 - k,
+        -28 + Math.round(Math.sin(t * 9 - k * 0.5) * 1.3) + k,
+        3,
+        2,
+        col,
+      );
+  }
   if (o.race === 8 || o.race === 9) hornArt(o);
   c.restore();
 }

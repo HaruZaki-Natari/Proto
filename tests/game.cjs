@@ -51,6 +51,10 @@ for (const f of [
   "guild",
   "adventure",
   "horizons",
+  "soundscape",
+  "legends",
+  "hearth",
+  "wonders",
   "game",
 ])
   vm.runInThisContext(fs.readFileSync("assets/" + f + ".js", "utf8"));
@@ -1749,5 +1753,195 @@ console.log(
   assert.ok(ld("length" + fishHere()));
   console.log(
     "PASS new HUD, charge, day rate, arenas and recovery, 20 races, flight, 36 class stages, academy, elements, hand stone, rare loot, fish difficulty and escape",
+  );
+}
+// 0.0.11. Use the live interaction and save paths to catch inaccessible landmarks.
+{
+  start(6, 1, 0);
+  stopFilm();
+  resume();
+  const at = (o, dx = 0, dy = 0) => {
+    p.x = o.x + dx;
+    p.y = o.y + dy;
+    ensureView();
+  };
+  const legacy = JSON.parse(JSON.stringify(p));
+  delete legacy.life;
+  assert.doesNotThrow(() => readBackup(JSON.stringify(legacy)));
+  assert.equal(mysteries.filter(Boolean).length, 36);
+  assert.equal(new Set(mysteries.map((o) => o.j)).size, 12);
+  p.quests[5] = 1;
+  p.inv[2] = 3;
+  deliver(5);
+  beginTour();
+  pauseTour();
+  assert.equal(ld("guide"), 0);
+  beginTour();
+  for (let g = 1; g < 5; g++) {
+    for (let k = 0; k < 500 && dist(escortMali, tourPoints()[g]) > 0.01; k++) {
+      at(escortMali);
+      villageTick(0.06);
+    }
+    at(escortMali, 0.2, 0.4);
+    assert.equal(nearest().kind, "mali");
+    interact();
+    assert.ok(paused);
+    if (g === 4) waitMeal();
+    tourNext();
+    assert.equal(ld("guide"), g + 1);
+    assert.equal(load(6).life.guide, g + 1);
+  }
+  assert.equal(p.friend[5], 5);
+  assert.equal(p.time, 17);
+  let q = familyPosition(5, 0);
+  at(q);
+  p.inv[1] = 1;
+  helpFamily(5, 0);
+  assert.equal(ld("goodwill5"), 1);
+  helpFamily(5, 0);
+  assert.equal(ld("goodwill5"), 1);
+  p.life.gift5 = p.day;
+  collectCoat(5);
+  assert.equal(ld("coat5"), 0);
+  morning();
+  collectCoat(5);
+  assert.ok(p.suits.includes(p.outfit) && ld("coat5"));
+  console.log(
+    "PASS optional Mali walk, evening meal, family memories, delayed gift and old ledger migration",
+  );
+  p.day = 3;
+  p.race = 8;
+  p.inv[6] = 8;
+  p.inv[2] = 10;
+  idleFrom = t - 4;
+  walking = false;
+  for (const a of mysteries) {
+    const { i, j } = a;
+    p.weather = j === 10 ? 1 : 0;
+    p.time = j === 2 ? 0 : j === 11 || j === 0 ? 18 : 12;
+    for (let step = 0; step < (j === 4 ? 3 : 1); step++) {
+      at(j === 4 ? mothAt(a) : sitePosition(a));
+      draw();
+      const o = nearest();
+      assert.equal(o?.kind, "secret", "site " + i + " blocked by " + o?.type);
+      interact();
+      if ([6, 9].includes(j)) {
+        assert.ok(!ld("found" + i));
+        acceptOffer(i);
+      }
+      if (paused) resume();
+    }
+    assert.equal(ld("found" + i), 1, "missing discovery " + i);
+  }
+  assert.equal(readBackup(JSON.stringify(p)).life.found35, 1);
+  assert.throws(() =>
+    readBackup(JSON.stringify({ ...p, life: { ...p.life, echoBlade: 9 } })),
+  );
+  console.log(
+    "PASS 36 physical discovery sites, all 12 event interactions, rewards and backup checks",
+  );
+  const e = units.find((e) => !e.j && e.i === 5);
+  at(e, 0.2, 0.3);
+  e.hp = e.max * 0.42;
+  e.pulse = 0;
+  assert.ok(guardianPulse(e, 0.6, 0.03));
+  assert.ok(e.pulse > 0);
+  guardianPulse(e, 0.6, 0.9);
+  assert.ok(shots.length >= 6);
+  shots = [];
+  e.wind = 0.1;
+  preciseDash();
+  assert.ok(actionDelta(0.05) < 0.05);
+  guardStart = t;
+  const hp = p.hp;
+  p.weapon = 0;
+  takeHit(e);
+  assert.equal(p.hp, hp);
+  assert.ok(e.hp < e.max * 0.42);
+  strike(2, 100000);
+  assert.ok(ld("prize5"));
+  const tile = ld("prize5");
+  save();
+  assert.equal(load(6).life.prize5, tile);
+  at(prizePoint(5));
+  assert.equal(nearest().kind, "prize");
+  interact();
+  assert.ok(ld("keepsakes") & 32);
+  assert.equal(ld("prize5"), 0);
+  resume();
+  for (let j = 0; j < 8; j++) {
+    awardRelic(j);
+    bindWeapon(j);
+    assert.equal(boundWeapon(), j);
+    assert.ok(p.unlocked.includes(p.weapon));
+  }
+  p.life.rust = 39;
+  const enemy = units.find(
+    (a) => a.j && !a.beast && !a.bandit && a.outpost == null && a.i === 5,
+  );
+  at(enemy, 1);
+  const swing = windWeapon(9, 0.8, enemy);
+  weaponImpact(enemy, 10, swing, p, false);
+  assert.equal(ld("rust"), 40);
+  assert.equal(windWeapon(10, 0, enemy).damage, 15);
+  p.life.stillCam = 1;
+  const coord = [cx, cy];
+  shakeView();
+  assert.deepEqual([cx, cy], coord);
+  console.log(
+    "PASS boss telegraph, dodge, parry, persistent drop, eight heirlooms, awakening and camera preference",
+  );
+}
+
+{
+  let voices = 0;
+  const param = () => ({
+    value: 0,
+    setValueAtTime: noop,
+    exponentialRampToValueAtTime: noop,
+    linearRampToValueAtTime: noop,
+  });
+  const node = () => ({
+    frequency: param(),
+    Q: param(),
+    gain: param(),
+    connect: noop,
+    start: () => voices++,
+    stop: noop,
+  });
+  global.AudioContext = class {
+    sampleRate = 8000;
+    currentTime = 0;
+    state = "running";
+    createBuffer() {
+      return { getChannelData: () => new Float32Array(16000) };
+    }
+    createGain = node;
+    createOscillator = node;
+    createBufferSource = node;
+    createBiquadFilter = node;
+  };
+  p.sound = true;
+  audio = null;
+  wakeSound();
+  paused = false;
+  combatLeft = 0;
+  p.weather = 1;
+  Object.assign(p, center(5));
+  ensureView();
+  soundFrame(0.05);
+  assert.ok(voices > 2);
+  assert.equal(musicScene, 2);
+  combatLeft = 4;
+  duelZone = null;
+  soundFrame(0.05);
+  assert.equal(musicScene, 3);
+  const was = voices;
+  p.sound = false;
+  soundFrame(1);
+  assert.equal(voices, was);
+  assert.equal(orchestra.gain.value, 0);
+  console.log(
+    "PASS Web Audio voice routing, music transitions and mute with a mock context",
   );
 }

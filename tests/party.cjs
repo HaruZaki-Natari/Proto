@@ -76,6 +76,10 @@ function player(hair) {
     "guild",
     "adventure",
     "horizons",
+    "soundscape",
+    "legends",
+    "hearth",
+    "wonders",
     "game",
   ];
   const source = scripts
@@ -252,6 +256,21 @@ async function wait(fn, what) {
   await wait(
     () => host("p.catches===1") && guest("townCase(5).escort"),
     "guest intercept and host escort",
+  );
+  for (const peer of [host, guest])
+    peer(
+      "p.x=clearingAt[5].x;p.y=clearingAt[5].y+1;nearCache=null;ensureView()",
+    );
+  host("units.find(e=>!e.j&&e.i===5).pulse=.6");
+  await wait(
+    () => guest("sharedArea()&&party.mobs.some(e=>!e.j&&e.pulse>.5)"),
+    "boss telegraph reaches guest",
+  );
+  host("strike(2,9999)");
+  await wait(() => guest("ld('prize5')>0"), "boss drop reaches nearby guest");
+  guest("exploreSite(discoveries(2,false).find(o=>o.kind==='prize'));resume()");
+  assert.ok(
+    guest("!ld('prize5')&&ld('keepsakes')&32") && host("ld('prize5')>0"),
   );
   guest("draw();p.gold=300;save();leaveWorld()");
   assert.ok(guest("hostileCamp(raid)&&!p.camps.includes(raid.id)"));

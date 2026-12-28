@@ -300,6 +300,18 @@ function menu(tab = 0, filter = 0, chosen = -1) {
       [27, "กราฟิก", "videoPage()", levels[quality]],
       [26, "จัดปุ่ม", "setupPad()"],
       [39, "เสียง", "p.sound=!p.sound;save();menu(3)", p.sound ? "เปิด" : "ปิด"],
+      [
+        39,
+        dual("ดนตรี", "Music"),
+        "p.life.quiet=1-ld('quiet');save();menu(3)",
+        ld("quiet") ? "ปิด" : "เปิด",
+      ],
+      [
+        27,
+        dual("กล้องสั่น", "Shake"),
+        "p.life.stillCam=1-ld('stillCam');save();menu(3)",
+        ld("stillCam") ? "ปิด" : "เปิด",
+      ],
       [34, "บันทึก", "save(true)"],
       [37, "ภาษา", "languagePage()", languageName()],
       [24, "วิธีเล่น", "help()"],

@@ -85,6 +85,9 @@ function disconnectParty() {
     combatLeft = wingLift = 0;
     populate();
     initOutposts();
+    resetLegends();
+    prepareVillages();
+    seedWonders();
     room = null;
     resetJourney();
     shots = [];
@@ -147,7 +150,7 @@ function connectParty(host) {
     last: 0,
   });
   partyPage();
-  let target = "af010-" + code;
+  let target = "af011-" + code;
   try {
     let peer = (a.peer = new window.Peer(
       host
@@ -387,6 +390,31 @@ function receiveParty(a, m) {
     ["trade", "tradeReady", "tradeDone", "meetHere", "feast"].includes(m.type)
   )
     return receiveTrade(a, m);
+  if (
+    guestMode() &&
+    m.type === "relicDrop" &&
+    Number.isInteger(m.i) &&
+    m.i >= 0 &&
+    m.i < 36 &&
+    Number.isInteger(m.tile) &&
+    m.tile >= 1 &&
+    m.tile <= N * N
+  ) {
+    const n = m.tile - 1,
+      spot = { x: (n % N) + 0.5, y: Math.floor(n / N) + 0.5 };
+    if (
+      !room &&
+      dist(p, spot) < 15 &&
+      zone(spot.x, spot.y) === m.i &&
+      !ld("prize" + m.i)
+    ) {
+      p.life["prize" + m.i] = m.tile;
+      save();
+      burst(spot, heirloomTint[m.i % 8]);
+      note(dual("ผู้พิทักษ์ทิ้งมรดกไว้", "A guardian relic dropped"));
+    }
+    return;
+  }
   if (m.type === "heart" && t - (a.heart ?? -2) > 1) {
     a.heart = t;
     burst(a.friend, "#ff8aaa");
@@ -454,6 +482,15 @@ function receiveParty(a, m) {
               : 0,
           power: Number.isFinite(m.power) ? clamp(m.power, 0.75, 1.5) : 1,
         },
+        m.move && Number.isInteger(m.move.w) && m.move.w >= 0 && m.move.w < 5
+          ? {
+              w: m.move.w,
+              j: m.move.j === 6 ? 6 : -1,
+              power: m.move.power > 0.6 ? 1 : 0,
+              critical: m.move.critical === true,
+              finisher: m.move.finisher === true,
+            }
+          : null,
       );
       burst(point, "#8efbff");
     }
@@ -527,7 +564,7 @@ function receiveParty(a, m) {
       .filter(
         (v) =>
           Array.isArray(v) &&
-          [14, 16].includes(v.length) &&
+          [14, 16, 17].includes(v.length) &&
           v.every(Number.isFinite) &&
           v[0] >= 0 &&
           v[1] >= 0 &&
@@ -561,7 +598,9 @@ function receiveParty(a, m) {
           left,
           outpost,
           guardNo,
+          pulse,
         ]) => ({
+          pulse: bounded(pulse, 1),
           ...(campByID.has(outpost) &&
           Number.isInteger(guardNo) &&
           guardNo >= 0 &&
@@ -637,6 +676,7 @@ function netTick() {
         +!!e.left,
         e.outpost ?? -1,
         e.guardNo ?? -1,
+        e.pulse || 0,
       ]);
   let terrain = [];
   for (
@@ -702,9 +742,10 @@ function combatUnits() {
     ? party.mobs.concat(nearUnits().filter((e) => e.bandit))
     : nearUnits();
 }
-function sendHit(r, damage, o, angle) {
+function sendHit(r, damage, o, angle, move) {
   sendPacket(party, {
     type: "hit",
+    move,
     hero: publicHero(),
     r,
     damage,

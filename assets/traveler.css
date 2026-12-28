@@ -596,5 +596,57 @@
   text-shadow: none;
   background: linear-gradient(145deg, #fef2ab, #f4a956);
   border-color: #fff6bb;
-  box-shadow: 0 0 10px #fdd96888, inset 0 0 0 2px #ffda8e, 0 3px #864731;
+  box-shadow:
+    0 0 10px #fdd96888,
+    inset 0 0 0 2px #ffda8e,
+    0 3px #864731;
+}
+#thread,
+#synopsis {
+  position: absolute;
+  pointer-events: auto;
+  left: var(--l);
+  top: calc(var(--t) + clamp(58px, 13vmin, 86px));
+  border: 1px solid #efc77799;
+  border-left: 3px solid #ffd28d;
+  border-radius: 5px;
+  padding: 5px 10px;
+  min-height: 0;
+  background: linear-gradient(95deg, #15213af7, #132e3ad9);
+  color: #ffe9bb;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  font-size: clamp(10px, 2.35vmin, 14px);
+  box-shadow: 0 2px 0 #0b0d2077;
+  max-width: 44%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#synopsis {
+  position: fixed;
+  top: var(--t);
+  left: var(--l);
+  z-index: 10;
+}
+#hud #thread {
+  top: clamp(59px, 13vmin, 86px);
+  left: 0;
+}
+#hud.editing #thread {
+  display: none;
+}
+#panel .ticket {
+  border: 1px dashed #c39158;
+  border-left: 5px solid #97664b;
+  border-radius: 6px;
+  padding: 12px 16px;
+  background: linear-gradient(105deg, #ffe9b3, #e3ba7f);
+  color: #472f34;
+  line-height: 1.6;
+  text-align: left;
+}
+#panel .ticket b {
+  color: #7e392e;
+  letter-spacing: 0.6px;
 }

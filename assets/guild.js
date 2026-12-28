@@ -66,6 +66,8 @@ function familyPage() {
   career(6, html);
 }
 function friendPoint(i) {
+  if (i === 5 && tourActive())
+    return { ...(escortMali || tourPoints()[ld("guide")]) };
   const a = objects.find((o) => o.type === "npc" && o.i === i) || center(i);
   return (i === p.spouse && familyHome()) ||
     (ld("roommate") === i + 1 && p.time >= 17 && p.time <= 22)

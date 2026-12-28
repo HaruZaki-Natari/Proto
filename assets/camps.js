@@ -31,6 +31,11 @@ function validateFrontier(s, check, int) {
   if (s.catches != null) check(int(s.catches, 1e9));
   if (s.life) {
     const bounds = {
+      echoBlade: 8,
+      keepsakes: 255,
+      guide: 5,
+      quiet: 1,
+      stillCam: 1,
       element: 7,
       attuned: 255,
       tier: 3,
@@ -60,6 +65,7 @@ function validateFrontier(s, check, int) {
     for (const [k, v] of Object.entries(s.life)) {
       if (Object.prototype.hasOwnProperty.call(bounds, k))
         check(int(v, bounds[k]));
+      if (/^prize[0-9]+$/.test(k)) check(int(v, N * N));
       if (/^local[0-9]+$/.test(k)) check(int(v, 3));
       if (/^plant[0-9]+$/.test(k)) check(int(v, 10));
       if (/^gear[0-9]+$/.test(k)) check(int(v, counts[+k.slice(4)]));
@@ -69,7 +75,8 @@ function validateFrontier(s, check, int) {
     check(!s.life.relic || s.life.display);
   }
 }
-const reservedGround = (id) => campPads.has(id) || watchSites.has(id);
+const reservedGround = (id) =>
+  campPads.has(id) || watchSites.has(id) || wonderPads.has(id);
 function enlistOutposts() {
   for (const a of camps) {
     const i = a.i,
@@ -415,7 +422,11 @@ function frontierObjects(radius, visual = false) {
   if (dist(p, center(z())) < radius + 24)
     out.push(...patrolObjects(z(), visual));
   if (visual) out.push(...roadCustody(radius));
-  out.push(...lifeObjects(radius, visual));
+  out.push(
+    ...lifeObjects(radius, visual),
+    ...villageScenes(radius, visual),
+    ...discoveries(radius, visual),
+  );
   return out;
 }
 function frontierHint() {

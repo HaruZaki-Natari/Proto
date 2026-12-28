@@ -300,6 +300,7 @@ function arenaArt() {
 }
 // Pursuit, telegraphed lunges, staggered volleys and recovery windows.
 function enemyTurn(e, d, dt) {
+  if (guardianPulse(e, d, dt)) return;
   let k = e.kind || 0,
     boss = !e.j,
     locked = duelZone?.target === e,

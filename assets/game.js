@@ -137,6 +137,9 @@ function populate() {
         alert: 0,
         turn: 0,
         lunge: 0,
+        pulse: 0,
+        nextPulse: 0,
+        arrowWait: 0,
         nap: 0,
       });
     return;
@@ -328,6 +331,7 @@ function btnClose() {
 }
 function resume() {
   if (!playing) return titleScreen();
+  wakeSound();
   if (voyage || vista || film) return;
   if ($("panel").dataset) $("panel").dataset.open = "0";
   draw();
@@ -379,6 +383,9 @@ function start(n, h, j) {
   dashUntil = enemyFreeze = 0;
   populate();
   initOutposts();
+  resetLegends();
+  prepareVillages();
+  seedWonders();
   nextScene = 86;
   scenery = null;
   follower = null;
@@ -418,7 +425,10 @@ function mission() {
 function journal() {
   page(
     "บันทึกการเดินทาง",
-    btn(dual("ชีวิตและอาชีพ", "Life & trades"), "lifePage()", true, 35) +
+    btn(tourTitles()[ld("guide")], "ticketPage()", true, 36) +
+      btn(dual("สมุดปริศนา", "Field notes"), "wonderBook()", false, 24) +
+      btn(dual("มรดก", "Relics"), "legendPage()", false, 13) +
+      btn(dual("ชีวิตและอาชีพ", "Life & trades"), "lifePage()", true, 35) +
       btn(dual("ค่ายและธง", "Camps & flags"), "campList()", false, 23) +
       btn("รถด่วนข้ามโลก " + p.route + "/7", "routePage()", true, 36) +
       btn("ครัวรถไฟ", "orderPage()", false, 8) +
@@ -455,6 +465,7 @@ function talk(i) {
   page(
     names[i] + " • " + zones[i],
     actor(npcLook(i), "speakerArt") +
+      (i === 5 && q === 2 ? ticketMenu() : "") +
       `<p>“${q === 2 ? endings[i] : story[i]}”</p><small>ความสนิท ♥ ${f} ${p.spouse === i ? "• คู่ชีวิต" : ""}</small><br>` +
       (q === 2
         ? btn(dual("เรื่องต่อประจำถิ่น", "Local story"), "localStory()", true, 24)
@@ -470,7 +481,7 @@ function talk(i) {
       (q === 2 && f >= 6 && p.spouse < 0
         ? btn("ขอแต่งงาน • 100 เหรียญ", `marry(${i})`)
         : "") +
-      (i === 5
+      (i === 5 && q !== 2
         ? "<p>เก็บสมุนไพรสองกอทางขวาบนของมะลิ แล้วส่งเควสเพื่อเปิดเส้นทางรถไฟในหน้าเควส</p>" +
           btn("รถด่วนข้ามโลก", "routePage()", false, 36)
         : "") +
@@ -831,7 +842,8 @@ function active(o) {
   return (
     !(
       o.type === "npc" &&
-      ((o.i === p.spouse && familyHome()) ||
+      ((o.i === 5 && tourActive()) ||
+        (o.i === p.spouse && familyHome()) ||
         (ld("roommate") === o.i + 1 && p.time >= 17 && p.time <= 22))
     ) &&
     !(o.type === "resource" && reservedGround(o.id)) &&
@@ -877,6 +889,12 @@ function nearest() {
       dist(o, p) < 1.65
     )
       return o;
+    if (
+      o.type === "wonder" &&
+      ["prize", "mali"].includes(o.kind) &&
+      dist(o, p) < 1.65
+    )
+      return o;
     if (Math.abs(o.x - p.x) > d || !active(o)) continue;
     let l = dist(o, p);
     if (l < d) {
@@ -897,6 +915,7 @@ function interact() {
   if (!o) return note("เข้าใกล้ต้นไม้ แร่ แปลงผัก หรือชาวเมือง");
   if (fieldJob(o) >= 0) return startWork(o);
   let { type, id, i, sub } = o;
+  if (type === "wonder") return exploreSite(o);
   beep(440);
   switch (type) {
     case "venue":
@@ -921,6 +940,13 @@ function interact() {
     case "npc":
       return talk(i);
     case "shop":
+      if (alarmed(i) && p.time >= 18 && p.time < 22)
+        return note(
+          dual(
+            "มีการล้วงกระเป๋า • ปิดก่อนเวลา เปิดอีกครั้ง 22:00",
+            "Pickpockets • Closed early. Reopens at 22:00",
+          ),
+        );
       return enterSite({ ...o, type: "venue", sub: 9 });
     case "house":
       return enterHome(o);
@@ -982,8 +1008,15 @@ function alive(e) {
     (e.j || !p.boss.includes(e.i) || ld("duel") === e.i + 1)
   );
 }
-function strike(r, damage, origin = p, angle = null, remote = null) {
-  if (sharedArea()) sendHit(r, damage, origin, angle);
+function strike(
+  r,
+  damage,
+  origin = p,
+  angle = null,
+  remote = null,
+  move = null,
+) {
+  if (sharedArea()) sendHit(r, damage, origin, angle, move);
   for (let e of dist(origin, p) > 20 ? units : combatUnits())
     if (
       Math.abs(e.x - origin.x) < r &&
@@ -1005,7 +1038,7 @@ function strike(r, damage, origin = p, angle = null, remote = null) {
       const scale = monsterHit
         ? affinityScale(remote ? remote.element : ld("element"), foeElement(e))
         : 1;
-      const hit = Math.max(
+      let hit = Math.max(
         1,
         Math.round(
           damage *
@@ -1015,6 +1048,7 @@ function strike(r, damage, origin = p, angle = null, remote = null) {
             (e.kind === 2 && !e.beast && e.wind > 0 ? 0.63 : 1),
         ),
       );
+      if (move && monsterHit) hit = weaponImpact(e, hit, move, origin, remote);
       impact(e, hit);
       e.hp -= hit;
       if (monsterHit) e.alert = 5;
@@ -1029,6 +1063,20 @@ function strike(r, damage, origin = p, angle = null, remote = null) {
           continue;
         }
         if (duelZone?.target === e) duelZone = null;
+        if (monsterHit && !e.j) {
+          const tile = (e.y | 0) * N + (e.x | 0) + 1;
+          if (!ld("prize" + e.i)) p.life["prize" + e.i] = tile;
+          if (
+            party.role === "host" &&
+            party.accepted &&
+            party.friend &&
+            !party.friend.inside &&
+            dist(party.friend, e) < 14
+          )
+            sendPacket(party, { type: "relicDrop", i: e.i, tile });
+        }
+        pressure.delete(e);
+        e.pulse = e.nextPulse = 0;
         e.alert = e.lunge = 0;
         if (monsterHit) gainLife("shards", e.j ? 1 : 3);
         e.nap = 0;
@@ -1140,6 +1188,7 @@ function resetInput() {
   $("knob").style.transform = "";
 }
 function takeHit(e, multiplier = 1) {
+  if (!e.beast && parry(e)) return false;
   if (!e.beast) {
     combatLeft = 4;
     e.alert = 5;
@@ -1193,6 +1242,7 @@ function update(dt) {
   }
   livingTick(dt);
   overworldTick(dt);
+  villageTick(dt);
   for (let e of particles) {
     e.life -= dt;
     e.x += e.vx * dt;
@@ -1270,6 +1320,7 @@ function update(dt) {
     if (sprint && walking) runAngle = Math.atan2(p.y - prevY, p.x - prevX);
     visitZone();
     discover();
+    footfall(traveled);
     roadEvents(dt, traveled, p.x - prevX, p.y - prevY);
     if (paused) return;
     if (held || keys.Space) attack();
@@ -1313,7 +1364,8 @@ function update(dt) {
   let o = room ? null : nearest();
   let action = o ? labels[o.type] : "สำรวจ";
   if (o?.type === "station" || o?.type === "camp") action = campVerb(o);
-  if (o?.type === "patrol" || o?.type === "life") action = o.action;
+  if (o?.type === "patrol" || o?.type === "life" || o?.type === "wonder")
+    action = o.action;
   if (o?.type === "tunnel") action = dual("สำรวจ", "Explore");
   if (!room && sleeper()) action = "รับเลี้ยง";
   if (room) action = room.sitting ? "ลุกขึ้น" : roomTarget()?.type || "สำรวจ";
@@ -1446,6 +1498,7 @@ function controls() {
       return;
     }
     if (paused || e.repeat) return;
+    if (e.code === "Space") guardStart = t;
     if (e.code === "KeyR") return ranchCommand(4);
     if (e.code === "KeyC") return ordersToggle();
     if (/^Digit[0-9]$/.test(e.code)) quick((+e.code.slice(-1) + 9) % 10);
@@ -1655,6 +1708,7 @@ function house(x, y, i) {
   box(x - 11, y, 22, 3, "#ac7453");
 }
 function renderObject(o) {
+  if (o.type === "wonder") return paintSite(o, X(o.x), Y(o.y));
   if (o.type === "tunnel") return;
   let x = X(o.x),
     y = Y(o.y),
@@ -1886,6 +1940,7 @@ function draw() {
   ensureView();
   cx = Math.round(p.x * T - W / 2);
   cy = Math.round(p.y * T - H / 2 - elevation(p.x, p.y));
+  shakeView();
   box(0, 0, W, H, "#194862");
   roadPosts.length = 0;
   for (
@@ -1926,6 +1981,7 @@ function draw() {
   const extras = frontierObjects(Math.ceil(Math.max(W, H) / 64) + 6, true);
   for (const o of extras) if (near(o)) list.push(o);
   for (const a of list) if (a.type === "camp") campFloor(a);
+  trailArt(list);
   groundShadows(list);
   list.sort((a, b) => a.y - b.y);
   let x = X(p.x),
@@ -1984,6 +2040,8 @@ function draw() {
     ranchArt(x, y);
     fieldFX(x, y);
   }
+  battleFlourish(list, x, y);
+  personalArt(x, y);
   bossHUD(list);
   battleInfo();
   if (wave > 0) ring(x, y, (0.46 - wave) * 280, "#71fbff");
@@ -2017,8 +2075,10 @@ function frame(now) {
   nextPaint = Math.max(now, nextPaint + interval);
   if (nextPaint === now) nextPaint += interval;
 
+  if (!paused && !voyage) dt = actionDelta(dt);
   t += dt;
   netTick();
+  soundFrame(dt);
   if (!paused && !voyage) update(dt);
   if (film) cinema();
   else if (!playing) titleArt();
@@ -2068,7 +2128,14 @@ function archive() {
 function armory() {
   page(
     "เปลี่ยนอาวุธ",
-    `<small>ตีบวกใช้ร่วมกัน • ผลึก ${p.inv[6]}</small><p>ดาบสมดุล หอกแทงไกล ค้อนแรงแต่ช้า ลากจอยขวาเล็งธนู • ซื้อผลึกที่ตลาด</p><div class="tiles">` +
+    btn(
+      dual("มรดกผู้พิทักษ์", "Guardian relics") +
+        (boundWeapon() >= 0 ? " · " + legendNames()[boundWeapon()] : ""),
+      "legendPage()",
+      true,
+      13,
+    ) +
+      `<small>ตีบวกใช้ร่วมกัน • ผลึก ${p.inv[6]}</small><p>ดาบสมดุล หอกแทงไกล ค้อนแรงแต่ช้า ลากจอยขวาเล็งธนู • ซื้อผลึกที่ตลาด</p><div class="tiles">` +
       weapons
         .map((a, j) =>
           card(
@@ -2134,6 +2201,7 @@ function projectiles(dt) {
     let v = s.hostile ? 4.2 : 8 + 2 * learn(56);
     s.x += s.dx * v * dt;
     s.y += s.dy * v * dt;
+    if (s.move?.j === 2) seekTarget(s, dt);
     if (s.dart) {
       dartCollision(s);
       continue;
@@ -2155,7 +2223,7 @@ function projectiles(dt) {
         (e) => Math.abs(s.x - e.x) < 0.55 && alive(e) && dist(s, e) < 0.55,
       )
     ) {
-      strike(s.blast ? 2 : 0.65, s.dmg || 13, s);
+      strike(s.blast ? 2 : 0.65, s.dmg || 13, s, null, null, s.move);
       s.life = 0;
     }
   }

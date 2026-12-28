@@ -494,7 +494,8 @@ function placeTitle(o) {
   if (o.type === "citizen")
     return o.guard ? "ยาม · " + p.fine : names[(o.i + o.j + 1) % 36];
   if (o.type === "station" || o.type === "camp") return campHint(o);
-  if (o.type === "patrol" || o.type === "life") return o.label;
+  if (o.type === "patrol" || o.type === "life" || o.type === "wonder")
+    return o.label;
   if (o.type === "tunnel") return tunnelName(o);
   if (o.type === "road") return sceneName(o.kind);
   return "";

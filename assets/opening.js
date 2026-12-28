@@ -160,14 +160,19 @@ function playFilm() {
   paused = true;
   film = { at: t, index: 0, shotAt: t, sound: openingSound() };
   $("hud").hidden = $("shade").hidden = true;
-  $("reel").hidden = $("skip").hidden = false;
+  $("synopsis").textContent = dual("เรื่องย่อ · 23:47", "Recap · 23:47");
+  $("synopsis").hidden = $("reel").hidden = $("skip").hidden = false;
   cinema();
 }
 function stopFilm() {
   if (!film) return;
   film.sound?.stop();
   film = null;
-  $("skip").hidden = $("subtitle").hidden = $("reel").hidden = true;
+  $("synopsis").hidden =
+    $("skip").hidden =
+    $("subtitle").hidden =
+    $("reel").hidden =
+      true;
   resume();
   note("คุยกับมะลิขวาบน • ทำเควสแรกเพื่อปลดล็อกเวท");
 }
@@ -1229,7 +1234,11 @@ function drawOpening(s, u, talking) {
         : "none";
   canvas.style.transform =
     s === "drop" && u > 0.59 && u < 0.95
-      ? "translateY(" + Math.sin(t * 70) * 3 + "px) scale(" + (1 + 8 / innerHeight) + ")"
+      ? "translateY(" +
+        Math.sin(t * 70) * 3 +
+        "px) scale(" +
+        (1 + 8 / innerHeight) +
+        ")"
       : "none";
 }
 // All sound is generated locally. Disconnecting the bus also cuts pending notes.
