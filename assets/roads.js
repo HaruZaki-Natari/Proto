@@ -20,7 +20,9 @@ function skillBook(b = 0) {
   let icons = [17, 30, 16, 29, 31, 25, 37, 28, 4, 13, 30, 16, 29, 21, 17];
   page(
     "กลุ่มดาว · " + p.stars + " แต้ม",
-    '<small>ทุกเลเวลรับ 2 แต้ม • เลือกสายแล้วแตะดาวที่ต่อจากดวงก่อน</small><div class="tiles">' +
+    btn(dual("คลาสและธาตุ", "Classes & elements"), "classPage()", false, 29) +
+      schoolLink() +
+      '<small>ทุกเลเวลรับ 2 แต้ม • เลือกสายแล้วแตะดาวที่ต่อจากดวงก่อน</small><div class="tiles">' +
       branches
         .map((s, j) =>
           card(
@@ -32,7 +34,11 @@ function skillBook(b = 0) {
           ),
         )
         .join("") +
-      '</div><div class="skyTree">' +
+      "</div><h3>✦ " +
+      branches[b] +
+      " • " +
+      p.nodes.filter((n) => Math.floor(n / 5) === b).length +
+      '/5</h3><div class="skyTree">' +
       talents
         .slice(b * 5, b * 5 + 5)
         .map((s, j) => {
@@ -121,6 +127,15 @@ function secretBazaar() {
         "155 G",
         p.pets.some((a) => a.kind === 7),
       ) +
+      (ld("cases")
+        ? card(
+            glyph(33),
+            dual("กล่องหลักฐาน", "Evidence cache"),
+            "lostCache()",
+            false,
+            "20 G",
+          )
+        : "") +
       card(glyph(25), "เศษดาว +1 แต้ม", "secretBuy(1)", false, "60 G") +
       card(glyph(6), "ผลึก 3 ชิ้น", "secretBuy(2)", false, "30 G") +
       "</div>" +
@@ -179,6 +194,15 @@ function travelStep(dx, dy) {
     ) {
       if (eastWest(x, y)) ny = p.y;
       else nx = p.x;
+    }
+    if (duelZone) {
+      const a = duelZone,
+        d = Math.hypot(nx - a.x, ny - a.y);
+      if (d > a.r) {
+        nx = a.x + ((nx - a.x) * a.r) / d;
+        ny = a.y + ((ny - a.y) * a.r) / d;
+      }
+      if (insideWard({ x: nx, y: ny }) && !insideWard(p)) continue;
     }
     p.x = nx;
     p.y = ny;

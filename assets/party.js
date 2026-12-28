@@ -52,7 +52,13 @@ function partyPage() {
               named(a.friend?.name || tr("เพื่อน")) +
               " • เดินแยกกันได้ทั่วโลก</p>" +
               btn("กลับไปเล่น", "resume()", true, 30) +
-              btn("ส่งหัวใจ", "sendHeart()", false, 28)
+              btn("ส่งหัวใจ", "sendHeart()", false, 28) +
+              btn(
+                dual("นัดพบและแลกของ", "Meet & trade"),
+                "coopPage()",
+                false,
+                35,
+              )
             : "") +
           btn(
             guestMode() ? "กลับโลกของฉัน" : "ปิดการเชื่อมต่อ",
@@ -75,7 +81,10 @@ function disconnectParty() {
   if (a.original) {
     p = load(a.original.slot) || a.original;
     scenery = encounter = null;
+    duelZone = null;
+    combatLeft = wingLift = 0;
     populate();
+    initOutposts();
     room = null;
     resetJourney();
     shots = [];
@@ -138,7 +147,7 @@ function connectParty(host) {
     last: 0,
   });
   partyPage();
-  let target = "af009-" + code;
+  let target = "af010-" + code;
   try {
     let peer = (a.peer = new window.Peer(
       host
@@ -374,6 +383,10 @@ function receiveParty(a, m) {
     }
     return;
   }
+  if (
+    ["trade", "tradeReady", "tradeDone", "meetHere", "feast"].includes(m.type)
+  )
+    return receiveTrade(a, m);
   if (m.type === "heart" && t - (a.heart ?? -2) > 1) {
     a.heart = t;
     burst(a.friend, "#ff8aaa");
@@ -381,9 +394,26 @@ function receiveParty(a, m) {
     return;
   }
   if (a.role === "host") {
-    if (["move", "hit", "collect", "sleep", "adopt"].includes(m.type) && h)
+    if (
+      ["move", "hit", "collect", "sleep", "adopt", "banner", "detain"].includes(
+        m.type,
+      ) &&
+      h
+    )
       a.friend = h;
     if (a.friend.inside || room || dist(p, a.friend) > 17) return;
+    if (h && m.type === "banner") {
+      const post = campByID.get(m.id);
+      if (
+        post &&
+        dist(h, post) < 6 &&
+        dist(p, post) < 17 &&
+        [1, 2].includes(m.k)
+      )
+        campDo(m.id, m.k, true);
+      return;
+    }
+    if (h && m.type === "detain" && m.i === z()) return intercept(m.i, true);
     if (h && ["sleep", "adopt"].includes(m.type) && tuple(m.pos, 2)) {
       let target = { x: m.pos[0], y: m.pos[1] };
       if (dist(h, target) > (m.type === "adopt" ? 2 : 11)) return;
@@ -417,6 +447,13 @@ function receiveParty(a, m) {
         clamp(m.damage, 1, 5000),
         point,
         Number.isFinite(m.angle) ? m.angle : null,
+        {
+          element:
+            Number.isInteger(m.element) && m.element >= 0 && m.element < 8
+              ? m.element
+              : 0,
+          power: Number.isFinite(m.power) ? clamp(m.power, 0.75, 1.5) : 1,
+        },
       );
       burst(point, "#8efbff");
     }
@@ -460,12 +497,37 @@ function receiveParty(a, m) {
     )
       streetTime = m.streetTime;
     p.weather = m.weather;
+    a.posts = {};
+    if (Array.isArray(m.posts))
+      for (const row of m.posts.slice(0, 9))
+        if (
+          tuple(row, 3) &&
+          campByID.has(row[0]) &&
+          Number.isInteger(row[1]) &&
+          row[1] >= 0 &&
+          row[1] < 256
+        ) {
+          a.posts[row[0]] = row[1];
+          if (row[2] > 0 && row[2] < clock() * 100 + 100)
+            p.life["fire" + row[0]] = Math.round(row[2]);
+        }
+    a.intercept = {};
+    a.times = {};
+    if (
+      tuple(m.case, 3) &&
+      m.case[0] === zone(h.x, h.y) &&
+      m.case[2] >= 1500 &&
+      m.case[2] <= 2400
+    ) {
+      a.intercept[m.case[0]] = m.case[1];
+      a.times[m.case[0]] = m.case[2];
+    }
     a.mobs = m.mobs
       .slice(0, 180)
       .filter(
         (v) =>
           Array.isArray(v) &&
-          v.length === 14 &&
+          [14, 16].includes(v.length) &&
           v.every(Number.isFinite) &&
           v[0] >= 0 &&
           v[1] >= 0 &&
@@ -497,7 +559,15 @@ function receiveParty(a, m) {
           coat,
           moving,
           left,
+          outpost,
+          guardNo,
         ]) => ({
+          ...(campByID.has(outpost) &&
+          Number.isInteger(guardNo) &&
+          guardNo >= 0 &&
+          guardNo < 3
+            ? { outpost, guardNo }
+            : {}),
           x,
           y,
           sx: x,
@@ -565,6 +635,8 @@ function netTick() {
         e.coat || 0,
         +!!e.moving,
         +!!e.left,
+        e.outpost ?? -1,
+        e.guardNo ?? -1,
       ]);
   let terrain = [];
   for (
@@ -589,6 +661,12 @@ function netTick() {
     streetTime,
     weather: p.weather,
     mobs,
+    posts: companies[z()].map((o) => [
+      o.id,
+      p.posts[o.id] || 0,
+      p.life["fire" + o.id] || 0,
+    ]),
+    case: [z(), p.assists[z()] || 0, p.escorts[z()] || 0],
     terrain,
   });
 }
@@ -631,6 +709,8 @@ function sendHit(r, damage, o, angle) {
     r,
     damage,
     pos: [o.x, o.y],
+    element: ld("element"),
+    power: traitRate(2) * (1 + pathBonus(0) * 0.07),
     angle,
   });
 }

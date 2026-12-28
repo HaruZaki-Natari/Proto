@@ -187,7 +187,7 @@ function lighting(list, x, y) {
     grad.addColorStop(1, "rgba(255,145,64," + dusk * 0.38 + ")");
     box(0, 0, W, H, grad);
   }
-  if (dark) glow(x, y, quality ? 106 : 70, "#f7c87948");
+  if (dark) glow(x, y, fed(4)?175:quality ? 106 : 70, "#f7c87948");
   if (!quality) return;
   for (let o of list) {
     let a = X(o.x),
@@ -202,6 +202,7 @@ function lighting(list, x, y) {
         oval(a, b + 5, 24, 7, "#ffc47135");
       }
     }
+    if (o.type==="camp" && (dark || dusk)) glow(a,b-7,83+3*Math.sin(t*6),"#ff883f86");
     if (["portal", "obelisk"].includes(o.type))
       glow(a, b - 18, 44, "#6ffbff57");
   }

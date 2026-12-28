@@ -134,6 +134,9 @@ function populate() {
         delay: 0,
         wind: 0,
         fireAt: 0,
+        alert: 0,
+        turn: 0,
+        lunge: 0,
         nap: 0,
       });
     return;
@@ -165,9 +168,9 @@ function populate() {
   for (let i = 0; i < zones.length; i++) {
     let o = center(i);
     for (let j = 0; j < 7; j++) {
-      let x = o.x + [12, -13, 10, 14, -6, 1, 13][j],
-        y = o.y + [12, 10, -12, -3, 13, -14, 6][j],
-        hp = j ? 24 + i * 2 : 85 + i * 8;
+      let x = o.x + [53, -13, 10, 14, -6, 1, 13][j],
+        y = o.y + [43, 10, -12, -3, 13, -14, 6][j],
+        hp = j ? 30 + i * 2 : 108 + i * 9;
       units.push({
         x,
         y,
@@ -193,6 +196,7 @@ function populate() {
     }
   }
   wildlife();
+  enlistOutposts();
 }
 function fresh(slot, hair, job) {
   return {
@@ -285,8 +289,17 @@ const btn = (s, fn, g = false, icon = badge(s, fn)) =>
     `<button ${g ? 'class="gold"' : ""} onclick="${fn}">${glyph(icon)}<span>${s}</span></button>`,
   z = () => zone(p.x, p.y),
   maxhp = () =>
-    100 + p.level * 5 + p.skill[0] * 15 + 10 * learn(65) + 25 * learn(69),
-  maxmp = () => 60 + p.skill[1] * 10 + 15 * learn(67),
+    Math.round(
+      (100 + p.level * 5 + p.skill[0] * 18 + 10 * learn(65) + 25 * learn(69)) *
+        traitRate(0) *
+        (1 + pathBonus(1) * 0.09),
+    ),
+  maxmp = () =>
+    Math.round(
+      (60 + p.skill[1] * 14 + 15 * learn(67)) *
+        traitRate(1) *
+        (1 + pathBonus(3) * 0.1),
+    ),
   clock = () => p.day * 24 + p.time;
 function page(title, html, intro = false, type = "") {
   paused = true;
@@ -351,8 +364,13 @@ function start(n, h, j) {
   lastSwing = -9;
   prepare(p);
   resetField();
+  combatLeft = wingLift = 0;
+  duelZone = null;
+  p.hp = h === undefined ? Math.min(maxhp(), p.hp) : maxhp();
+  p.mp = h === undefined ? Math.min(maxmp(), p.mp) : maxmp();
   if (p.bill) {
     p.fine += p.bill + 18;
+    p.life.fineTown = z() + 1;
     p.bill = 0;
   }
   walked = 0;
@@ -360,6 +378,7 @@ function start(n, h, j) {
   trail = [];
   dashUntil = enemyFreeze = 0;
   populate();
+  initOutposts();
   nextScene = 86;
   scenery = null;
   follower = null;
@@ -399,7 +418,9 @@ function mission() {
 function journal() {
   page(
     "บันทึกการเดินทาง",
-    btn("รถด่วนข้ามโลก " + p.route + "/7", "routePage()", true, 36) +
+    btn(dual("ชีวิตและอาชีพ", "Life & trades"), "lifePage()", true, 35) +
+      btn(dual("ค่ายและธง", "Camps & flags"), "campList()", false, 23) +
+      btn("รถด่วนข้ามโลก " + p.route + "/7", "routePage()", true, 36) +
       btn("ครัวรถไฟ", "orderPage()", false, 8) +
       btn("จดหมายและงานเสริม", "board()", false, 19) +
       "<br>" +
@@ -416,7 +437,13 @@ function journal() {
       zones
         .map(
           (a, i) =>
-            `<p class="entry">${actor(npcLook(i))}${p.quests[i] === 2 ? "✓" : p.quests[i] ? "◆" : "◇"} ${a} • ${names[i]}<br><small>${p.quests[i] === 2 ? endings[i] : p.quests[i] ? items[needs[i]] + " " + p.inv[needs[i]] + "/3" : "ยังไม่ได้รับเควส"}</small></p>`,
+            `<p class="entry">${actor(npcLook(i))}${p.quests[i] === 2 ? "✓" : p.quests[i] ? "◆" : "◇"} ${a} • ${names[i]}<br><small>${p.quests[i] === 2 ? endings[i] : p.quests[i] ? items[needs[i]] + " " + p.inv[needs[i]] + "/3" : "ยังไม่ได้รับเควส"}</small></p>` +
+            btn(
+              dual("ตามหา ", "Track ") + tr(names[i]),
+              "findFriend(" + i + ")",
+              false,
+              37,
+            ),
         )
         .join(""),
   );
@@ -430,7 +457,7 @@ function talk(i) {
     actor(npcLook(i), "speakerArt") +
       `<p>“${q === 2 ? endings[i] : story[i]}”</p><small>ความสนิท ♥ ${f} ${p.spouse === i ? "• คู่ชีวิต" : ""}</small><br>` +
       (q === 2
-        ? ""
+        ? btn(dual("เรื่องต่อประจำถิ่น", "Local story"), "localStory()", true, 24)
         : q
           ? btn(`ส่ง${items[k]} ${p.inv[k]}/3`, `deliver(${i})`, true, k)
           : btn(
@@ -453,6 +480,7 @@ function talk(i) {
 function marry(i) {
   if (pay(100)) {
     p.spouse = i;
+    save();
     talk(i);
     note("คู่ชีวิตจะส่งอาหารให้ทุกเช้า");
   }
@@ -460,6 +488,7 @@ function marry(i) {
 function gift(i) {
   if (take([[2, 1]])) {
     p.friend[i] = (p.friend[i] || 0) + 1;
+    save();
     talk(i);
   }
 }
@@ -719,9 +748,12 @@ function build(k) {
     if (!p.build[id]) return note("ไม่มีสิ่งปลูกสร้าง");
     delete p.build[id];
     delete p.crops[id];
+    delete p.life["plant" + id];
   } else {
     if (
       (k === 5 && !canPlaceSeat(x, y)) ||
+      reservedGround(id) ||
+      occupiedLife(id) ||
       tiles[id] !== "grass" ||
       (cells[id] && !(cells[id].type === "resource" && plotAt(x, y))) ||
       p.build[id]
@@ -746,6 +778,7 @@ function home() {
 }
 function morning() {
   p.day++;
+  lifeDawn();
   p.weather = Math.floor(rand(p.day, 7) * 3);
   p.gold +=
     p.house * (8 + 12 * learn(43)) +
@@ -769,29 +802,6 @@ function xp(n) {
     p.hp = maxhp();
     note("เลเวล " + p.level + " • ได้แต้มทักษะ!");
   }
-}
-function fish() {
-  page(
-    "ตกปลา",
-    '<p>กดดึงเบ็ดเมื่อขีดสีขาวอยู่ในแถบสีทอง</p><div style="height:20px;background:linear-gradient(90deg,#376779 38%,#ffbb50 38% 62%,#376779 62%)"><div id="line" style="height:100%;width:4px;background:white"></div></div><br>' +
-      btn("ดึงเบ็ด", "catchFish()", true),
-  );
-  fishStart = t || 0.001;
-}
-const bob = () => 50 + 48 * Math.sin((t - fishStart) * 3.3 - 1.57);
-function catchFish() {
-  let ok = Math.abs(bob() - 50) <= 12;
-  resume();
-  if (ok) {
-    p.fish = (p.fish || 0) + 1;
-    p.inv[3] += 1 + p.rod;
-    xp(8);
-    if (Math.random() < 0.14) {
-      p.inv[9]++;
-      note("ได้ปลาและไข่มุก!");
-    } else note("ปลา +" + (1 + p.rod));
-    beep();
-  } else note("ปลาหลุดไปแล้ว");
 }
 const labels = {
   road: "สำรวจ",
@@ -819,6 +829,12 @@ const labels = {
 };
 function active(o) {
   return (
+    !(
+      o.type === "npc" &&
+      ((o.i === p.spouse && familyHome()) ||
+        (ld("roommate") === o.i + 1 && p.time >= 17 && p.time <= 22))
+    ) &&
+    !(o.type === "resource" && reservedGround(o.id)) &&
     !(
       (o.type === "venue" || o.type === "vista") &&
       (p.build[o.id] || plotAt(o.x, o.y))
@@ -853,7 +869,14 @@ function nearest() {
   if (scenery && !scenery.done && dist(p, scenery) < 1.65) return scenery;
   let target,
     d = 1.65;
-  for (let o of localObjects(2).concat(built(), locals())) {
+  for (let o of localObjects(2).concat(built(), locals(), frontierObjects(2))) {
+    if (
+      o.type === "patrol" &&
+      o.role === 1 &&
+      o.scene.chase &&
+      dist(o, p) < 1.65
+    )
+      return o;
     if (Math.abs(o.x - p.x) > d || !active(o)) continue;
     let l = dist(o, p);
     if (l < d) {
@@ -864,6 +887,8 @@ function nearest() {
   return target;
 }
 function interact() {
+  if (duelZone)
+    return note(dual("เอาชนะศัตรูก่อนออกจากเขต", "Defeat your opponent to leave"));
   if (paused) return;
   if (room) return indoorAction();
 
@@ -900,17 +925,13 @@ function interact() {
     case "house":
       return enterHome(o);
     case "camp":
-      p.hp = maxhp();
-      p.mp = maxmp();
-      p.camps ??= [];
-      if (!p.camps.includes(id)) {
-        p.camps.push(id);
-        p.gold += 25;
-        xp(20);
-        note("ค้นพบค่าย " + p.camps.length + "/324 • +25 เหรียญ");
-      } else note("พักฟื้นที่ค่าย");
-      save();
-      return;
+      return campPage(o.id);
+    case "station":
+      return campPage(o.camp.id, o.part);
+    case "patrol":
+      return visitPatrol(o);
+    case "life":
+      return visitLife(o);
     case "fish":
       return fish();
     case "portal":
@@ -924,7 +945,8 @@ function interact() {
       if (!p.crops[id]) {
         if (!p.inv[5]) return note("ซื้อเมล็ดที่ตลาด • ขายของป่าหรือปลาเพื่อหาเหรียญ");
         p.inv[5]--;
-        p.crops[id] = clock() + (p.weather === 1 ? 2 : 4) - learn(40);
+        prepareCrop(id);
+        save();
         note("หว่านเมล็ดแล้ว");
       } else if (p.crops[id] > clock())
         note("รออีก " + Math.ceil(p.crops[id] - clock()) + " ชั่วโมงในเกม");
@@ -953,9 +975,14 @@ function burst(o, color) {
     });
 }
 function alive(e) {
-  return e.dead <= clock() && (e.j || !p.boss.includes(e.i));
+  if (e.bandit && e.disarmed) return false;
+  if (e.outpost != null) return !campSurrendered(e);
+  return (
+    e.dead <= clock() &&
+    (e.j || !p.boss.includes(e.i) || ld("duel") === e.i + 1)
+  );
 }
-function strike(r, damage, origin = p, angle = null) {
+function strike(r, damage, origin = p, angle = null, remote = null) {
   if (sharedArea()) sendHit(r, damage, origin, angle);
   for (let e of dist(origin, p) > 20 ? units : combatUnits())
     if (
@@ -970,13 +997,43 @@ function strike(r, damage, origin = p, angle = null) {
         Math.cos(Math.atan2(e.y - origin.y, e.x - origin.x) - angle) < 0.35
       )
         continue;
-      impact(e, damage);
-      e.hp -= damage;
+      const monsterHit = !e.beast && !e.bandit && e.outpost == null;
+      if (!remote && monsterHit) engage(e);
+      const power = remote
+        ? remote.power
+        : traitRate(2) * (1 + pathBonus(0) * 0.07);
+      const scale = monsterHit
+        ? affinityScale(remote ? remote.element : ld("element"), foeElement(e))
+        : 1;
+      const hit = Math.max(
+        1,
+        Math.round(
+          damage *
+            power *
+            scale *
+            (monsterHit ? 0.76 : 1) *
+            (e.kind === 2 && !e.beast && e.wind > 0 ? 0.63 : 1),
+        ),
+      );
+      impact(e, hit);
+      e.hp -= hit;
+      if (monsterHit) e.alert = 5;
       burst(e, "#ffb577");
       if (e.hp <= 0) {
+        if (e.outpost != null) {
+          surrender(e);
+          continue;
+        }
+        if (e.bandit) {
+          disarmRoad(e);
+          continue;
+        }
+        if (duelZone?.target === e) duelZone = null;
+        e.alert = e.lunge = 0;
+        if (monsterHit) gainLife("shards", e.j ? 1 : 3);
         e.nap = 0;
         e.hp = e.max;
-        e.dead = clock() + 10;
+        e.dead = clock() + (e.beast ? 5 : 2);
         e.x = e.sx;
         e.y = e.sy;
         e.wind = 0;
@@ -996,7 +1053,12 @@ function strike(r, damage, origin = p, angle = null) {
         p.gold += e.j ? 6 : 55;
         xp(e.j ? 12 : 65);
         if (!e.j) {
-          p.boss.push(e.i);
+          if (!p.boss.includes(e.i)) p.boss.push(e.i);
+          else {
+            p.life.duel = 0;
+            gainLife("duels");
+            gainLife("fame", 3);
+          }
           p.inv[6] += 3;
           note("ชนะผู้พิทักษ์แห่ง" + zones[e.i]);
           save();
@@ -1051,7 +1113,21 @@ function runFX(x, y, angle, ground) {
 function dash() {
   evade();
 }
+let stickID = null,
+  dodgeX = 1,
+  dodgeY = 0;
+function motionInput() {
+  return [
+    ax +
+      (keys.KeyD || keys.ArrowRight ? 1 : 0) -
+      (keys.KeyA || keys.ArrowLeft ? 1 : 0),
+    ay +
+      (keys.KeyS || keys.ArrowDown ? 1 : 0) -
+      (keys.KeyW || keys.ArrowUp ? 1 : 0),
+  ];
+}
 function resetInput() {
+  stickID = null;
   runAngle = null;
   walking = false;
   cancelWork();
@@ -1063,23 +1139,35 @@ function resetInput() {
   held = false;
   $("knob").style.transform = "";
 }
-function takeHit(e) {
+function takeHit(e, multiplier = 1) {
+  if (!e.beast) {
+    combatLeft = 4;
+    e.alert = 5;
+  }
   cancelWork();
   p.hp -= Math.ceil(
-    (wardUntil > t && !p.stay ? 0.45 : 1) *
+    multiplier *
+      (2 - traitRate(3)) *
+      (1 - pathBonus(1) * 0.04) *
+      (wardUntil > t && !p.stay ? 0.45 : 1) *
       Math.max(
         2,
         (e.j ? 9 : 22) +
           Math.floor(e.i / 3) -
           2 * p.armor -
           2 * learn(66) -
-          3 * learn(68),
+          3 * learn(68) -
+          gearStat(1) -
+          3 * Number(fed(6)),
       ),
   );
   blink = 0.48;
   beep(88);
   burst(p, "#f67f63");
   if (p.hp > 0) return false;
+  duelZone = null;
+  combatLeft = 0;
+  shots = [];
   p.gold = Math.max(0, p.gold - 8);
   p.hp = maxhp();
   respawn();
@@ -1104,6 +1192,7 @@ function update(dt) {
     projectiles(dt);
   }
   livingTick(dt);
+  overworldTick(dt);
   for (let e of particles) {
     e.life -= dt;
     e.x += e.vx * dt;
@@ -1115,36 +1204,55 @@ function update(dt) {
   blink -= dt;
   magic -= dt;
   roll -= dt;
+  const cooling = roll > 0 ? Math.ceil(roll * 10) / 10 : 0;
+  if ($("rollBtn").dataset && +$("rollBtn").dataset.wait !== cooling)
+    $("rollBtn").dataset.wait = cooling || "";
   wave -= dt;
   arc = Math.max(0, arc - dt);
   streetTime += dt;
-  if (!guestMode()) p.time += dt * 0.12;
+  if (!guestMode()) p.time += dt / 60;
   if (p.time >= 24 && !guestMode()) {
-    p.time = 0;
+    p.time -= 24;
     morning();
   }
-  p.mp = Math.min(maxmp(), p.mp + dt * (4 + learn(28) * 2 + learn(61) * 3));
-  let dx =
-      ax +
-      (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-      (keys.KeyA || keys.ArrowLeft ? 1 : 0),
-    dy =
-      ay +
-      (keys.KeyS || keys.ArrowDown ? 1 : 0) -
-      (keys.KeyW || keys.ArrowUp ? 1 : 0),
-    l = Math.hypot(dx, dy);
+  combatTick(dt);
+  p.mp = Math.min(
+    maxmp(),
+    p.mp +
+      dt *
+        (1.85 + learn(28) + learn(61) * 1.4) *
+        traitRate(5) *
+        (1 + pathBonus(2) * 0.12) *
+        (combatLeft ? 0.55 : 1),
+  );
+  let [dx, dy] = motionInput();
+  if (!room && t < dashUntil) {
+    dx = dodgeX;
+    dy = dodgeY;
+  }
+  const l = Math.hypot(dx, dy);
   walking = l > 0.1;
   workTick(dt);
   ranchTick(dt);
   if (!room?.sitting && Math.abs(dx) > 0.1) face = Math.sign(dx);
   if (walking && !room?.sitting)
     facingNorth = dy < -0.2 && Math.abs(dy) > Math.abs(dx);
-  if (!walking && t < dashUntil) dx = face;
+
   const water =
       !room && tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water",
-    sprint = runEnabled && !room && !p.riding && !water && t >= dashUntil,
-    pace = t < dashUntil ? 13 : water ? 1.8 : (sprint ? 7 : 4) + learn(25),
+    fly = water && canGlide(),
+    sprint =
+      runEnabled && !room && !p.riding && (!water || fly) && t >= dashUntil,
+    pace =
+      t < dashUntil
+        ? 13
+        : water && !fly
+          ? boatSpeed()
+          : ((sprint ? 7 : 4) + learn(25) + Number(fed(7))) *
+            traitRate(4) *
+            (1 + pathBonus(2) * 0.05),
     speed = (pace * dt * (room ? 1 : rideSpeed())) / Math.max(l, 1);
+  wingLift += clamp((fly ? 11 : 0) - wingLift, -dt * 33, dt * 41);
   runAngle = null;
   if (room) {
     dining();
@@ -1187,44 +1295,16 @@ function update(dt) {
         if (d < 10 && !(e.nap > t)) wander(e, d, dt);
         continue;
       }
+      if (e.outpost != null && outpostMove(e, d, dt)) continue;
       if (scorch(e) || t < enemyFreeze) continue;
-      e.delay -= dt;
-      if (
-        (!e.j || e.kind === 4 || e.kind === 8) &&
-        d < 5 &&
-        d > 2 &&
-        t > (e.fireAt || 0)
-      ) {
-        shoot(e, p, true);
-        e.fireAt = t + 2.5;
-      }
-      if (e.wind > 0) {
-        e.wind -= dt;
-        if (e.wind <= 0 && d < r && blink <= 0 && !insideWard(p)) {
-          if (takeHit(e)) return;
+      if (enemyTurn(e, d, dt)) return;
+      if (duelZone?.target === e) {
+        const a = duelZone,
+          span = dist(e, a);
+        if (span > a.r - 0.32) {
+          e.x = a.x + ((e.x - a.x) * (a.r - 0.32)) / span;
+          e.y = a.y + ((e.y - a.y) * (a.r - 0.32)) / span;
         }
-      } else if (d < r - 0.25 && e.delay <= 0) {
-        e.wind = e.j ? 0.4 : 0.72;
-        e.delay = 1.65;
-      } else if (d < (e.j ? (e.kind === 7 ? 6 : 4.6) : 5) && d > r - 0.3) {
-        let v =
-          (dt *
-            (e.j
-              ? e.kind === 7
-                ? 3.3
-                : e.kind === 1
-                  ? 2.2
-                  : e.kind === 2
-                    ? 0.95
-                    : 1.35
-              : 1.12)) /
-          d;
-        e.x += (p.x - e.x) * v;
-        e.y += (p.y - e.y) * v;
-        scorch(e);
-      } else if (d > 6) {
-        e.x = e.sx;
-        e.y = e.sy;
       }
     }
   }
@@ -1232,6 +1312,8 @@ function update(dt) {
   radar();
   let o = room ? null : nearest();
   let action = o ? labels[o.type] : "สำรวจ";
+  if (o?.type === "station" || o?.type === "camp") action = campVerb(o);
+  if (o?.type === "patrol" || o?.type === "life") action = o.action;
   if (o?.type === "tunnel") action = dual("สำรวจ", "Explore");
   if (!room && sleeper()) action = "รับเลี้ยง";
   if (room) action = room.sitting ? "ลุกขึ้น" : roomTarget()?.type || "สำรวจ";
@@ -1239,8 +1321,8 @@ function update(dt) {
   if (job >= 0 && !sleeper())
     action = gathering
       ? Math.floor(gathering.progress * 100) + "%"
-      : job === 1 && !p.tools[1]
-        ? "เครื่องมือ"
+      : job < 2 && !p.tools[job]
+        ? dual("ทุบ", "Smash")
         : tr(actionWord(job));
   action = tr(action);
   if ($("context").textContent !== action) $("context").textContent = action;
@@ -1256,6 +1338,16 @@ function update(dt) {
         ? roomHint()
         : direction());
   if (job >= 0) hint = jobHint(o, job);
+  if (!room) {
+    if (!o && !p.pin) hint = frontierHint() || hint;
+    else if (
+      !p.pin &&
+      o.type !== "patrol" &&
+      job < 0 &&
+      dist(p, center(z())) < 10
+    )
+      hint = patrolHint() || hint;
+  }
   if (!room && o?.type !== "tunnel") hint = fieldHint(hint);
 
   if (party.accepted && party.friend && !guestMode() && !p.pin) {
@@ -1266,9 +1358,19 @@ function update(dt) {
           ? "เพื่อนอยู่ห่าง " + Math.round(apart) + " ช่อง"
           : "Friend · " + Math.round(apart) + " tiles";
   }
+  if (!room && p.pin && o) {
+    const next = direction();
+    if (p.pin) hint = next + " · " + hint;
+  }
   hint = tr(hint);
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
-  let hudText = `${actor(p, "avatar")}<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}　<small>◆ ${Math.floor(p.mp)}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
+  let hudText = `${actor(p, "avatar")}<b>${zones[z()]}</b>　${Math.floor(p.time)}:${String(Math.floor((p.time % 1) * 60)).padStart(2, "0")}　${["แดด", "ฝน", "หมอก"][p.weather]}　วัน ${p.day}<br>♥ ${Math.ceil(p.hp)}/${maxhp()}　<small>◆ ${Math.floor(p.mp)}/${maxmp()}</small>　Lv.${p.level}　<b>● ${p.gold}</b><br><span class="bar"><i style="width:${(100 * p.hp) / maxhp()}%"></i></span><span class="bar"><i style="width:${(100 * p.mp) / maxmp()}%"></i></span>`;
+  if (combatLeft)
+    hudText +=
+      '<span class="fightBadge">' +
+      (duelZone ? "⚔ " : "") +
+      dual("กำลังต่อสู้", "IN COMBAT") +
+      "</span>";
   if (hudText !== previousHud) {
     previousHud = hudText;
     $("top").innerHTML = tr(hudText);
@@ -1280,10 +1382,9 @@ function update(dt) {
   }
 }
 function controls() {
-  let stick = $("stick"),
-    id;
+  const stick = $("stick");
   function move(e) {
-    if (e.pointerId !== id) return;
+    if (e.pointerId !== stickID) return;
     let b = stick.getBoundingClientRect(),
       x = e.clientX - b.x - b.width / 2,
       y = e.clientY - b.y - b.height / 2,
@@ -1294,15 +1395,30 @@ function controls() {
       `translate(${ax * b.width * 0.28}px,${ay * b.width * 0.28}px)`;
   }
   stick.onpointerdown = (e) => {
-    id = e.pointerId;
-    stick.setPointerCapture(id);
+    if (paused || editing || stickID != null || e.button > 0) return;
+    stickID = e.pointerId;
+    stick.setPointerCapture?.(stickID);
     move(e);
   };
   stick.onpointermove = move;
-  stick.onlostpointercapture = () => {
-    id = null;
-    ax = ay = 0;
-    $("knob").style.transform = "";
+  stick.onpointerup =
+    stick.onpointercancel =
+    stick.onlostpointercapture =
+      (e) => {
+        if (e.pointerId !== stickID) return;
+        stickID = null;
+        ax = ay = 0;
+        $("knob").style.transform = "";
+      };
+  // A second touch in Android WebView may never generate a compatibility click.
+  const dodge = $("rollBtn");
+  dodge.onpointerdown = (e) => {
+    if (paused || editing || e.button > 0 || e.pointerId === stickID) return;
+    e.preventDefault?.();
+    dash();
+  };
+  dodge.onclick = (e) => {
+    if (!editing && e.detail === 0 && !e.pointerType) dash();
   };
   aimControls();
   bindField();
@@ -1560,14 +1676,13 @@ function renderObject(o) {
     case "obelisk":
       return landmark(x, y, i);
     case "camp":
-      box(x - 22, y - 4, 44, 5, ink);
-      for (let j = 0; j < 28; j += quality === 0 ? 2 : 1) {
-        box(x - j * 0.7, y - 30 + j, 1 + Math.floor(j * 1.4), 1, "#de8250");
-        box(x - j * 0.24, y - 30 + j, 1 + Math.floor(j * 0.48), 1, ink);
-      }
-      box(x, y - 42, 2, 13, ink);
-      box(x + 2, y - 42, 13, 7, "#ffe596");
-      break;
+      return drawHearth(o, x, y);
+    case "station":
+      return outpostArt(o, x, y);
+    case "patrol":
+      return patrolArt(o, x, y);
+    case "life":
+      return lifeArt(o, x, y);
     case "ruin":
       box(x - 17, y - 23, 34, 24, "#4b495e");
       box(x - 12, y - 29, 24, 9, "#929498");
@@ -1620,6 +1735,7 @@ function renderObject(o) {
         }
       break;
     case "npc":
+      if (ld("bank" + i)) prop(8, x + 21, y, 0.75);
       person(x, y, i, "#9365ad");
       if (p.quests[i] !== 2) {
         let v = y - 55 + Math.sin(t * 3) * 2;
@@ -1632,6 +1748,7 @@ function renderObject(o) {
       marketSprite(x, y, i);
       break;
     case "fish": {
+      drawTrap(o, x, y);
       const dir = Math.sign(piers[i][0]);
       c.save();
       c.translate(x, y);
@@ -1679,7 +1796,9 @@ function renderObject(o) {
               y + 8 * j - 7,
               5,
               4,
-              p.crops[o.id] <= clock() ? "#ffe879" : "#65a64b",
+              p.crops[o.id] <= clock()
+                ? produceColors[ld("plant" + o.id)] || "#ffe879"
+                : "#65a64b",
             );
           }
       }
@@ -1707,6 +1826,29 @@ function monster(e) {
   let x = X(e.x),
     y = Y(e.y),
     s = e.j ? 1 : 2;
+  if (!e.beast && e.outpost == null && !e.bandit) {
+    let k = foeElement(e),
+      v = y - (e.j ? 49 : 71);
+    c.save();
+    c.textAlign = "center";
+    c.font = "bold 9px sans-serif";
+    c.lineWidth = 3;
+    c.strokeStyle = ink;
+    c.fillStyle = affinityColors[k];
+    let name =
+      affinityNames()[k] +
+      (affinityScale(ld("element"), k) > 1
+        ? " ▲"
+        : affinityScale(ld("element"), k) < 1
+          ? " ▼"
+          : "");
+    c.strokeText(name, x, v);
+    c.fillText(name, x, v);
+    c.restore();
+  }
+  if (e.wind > 0 && e.moveKind === "rush")
+    for (let j = 1; j <= 9; j++)
+      box(x + e.vx * j, y + e.vy * j, 4, 4, "#ff9b55");
   if (t < enemyFreeze) glow(x, y - 8, 24, "#85ffffbb");
   if (e.wind > 0) {
     oval(x, y, s === 1 ? 38 : 70, s === 1 ? 38 : 70, "#ff3c2944");
@@ -1761,14 +1903,17 @@ function draw() {
   drawRoadPosts();
   plotsDraw();
   wardArt();
+  arenaArt();
   if (encounter && !scenery)
     person(X(encounter.x), Y(encounter.y), 1, "#ffc352");
   const near = (o) =>
-    X(o.x) > -80 && Y(o.y) > -25 && X(o.x) < W + 80 && Y(o.y) < H + 110;
+    o.type === "camp"
+      ? X(o.x) > -195 && Y(o.y) > -145 && X(o.x) < W + 195 && Y(o.y) < H + 155
+      : X(o.x) > -80 && Y(o.y) > -25 && X(o.x) < W + 80 && Y(o.y) < H + 110;
   let list = locals()
     .filter(near)
     .concat(
-      localObjects(Math.ceil(Math.max(W, H) / 64) + 5)
+      localObjects(Math.ceil(Math.max(W, H) / 64) + 7)
         .filter((o) => near(o) && active(o))
         .concat(
           built().filter(near),
@@ -1778,6 +1923,9 @@ function draw() {
   list.push(p);
   for (let o of list)
     if (["venue", "house", "shop"].includes(o.type)) approachLane(o);
+  const extras = frontierObjects(Math.ceil(Math.max(W, H) / 64) + 6, true);
+  for (const o of extras) if (near(o)) list.push(o);
+  for (const a of list) if (a.type === "camp") campFloor(a);
   groundShadows(list);
   list.sort((a, b) => a.y - b.y);
   let x = X(p.x),
@@ -1797,6 +1945,8 @@ function draw() {
       c.restore();
       continue;
     }
+    if (["station", "patrol", "life"].includes(o.type) && dist(o, p) < 0.85)
+      c.globalAlpha = 0.53;
     if (o.type === "citizen" && dist(o, p) < 0.65) c.globalAlpha = 0.58;
     if (o.type) renderObject(o);
     else monster(o);
@@ -1809,6 +1959,10 @@ function draw() {
     y = Y(vista.y) - elevation(vista.x, vista.y) - 6;
   } else y -= companion(x, y);
   if (!p.riding) oval(x, y, 11, 4, "#16214369");
+  if (wingLift > 0) {
+    oval(x, y, 12, 3, "#8afaff65");
+    y -= Math.round(wingLift + Math.sin(t * 5) * wingLift * 0.12);
+  } else if (onBoat()) boatArt(x, y);
   if (!vista)
     runFX(x, y, runAngle, tiles[Math.floor(p.y) * N + Math.floor(p.x)]);
   if (vista || blink <= 0 || Math.floor(t * 18) % 2 || t < dashUntil)
@@ -1840,7 +1994,8 @@ function draw() {
   motes();
   ambient();
   let focus = nearest();
-  if (focus && !vista && !gathering && arc <= 0 && wave <= 0) marker(focus);
+  if (focus && !aim && !vista && !gathering && arc <= 0 && wave <= 0)
+    marker(focus);
   if (p.weather === 2) box(0, 0, W, H, "#d8eef036");
   if (p.weather === 1)
     for (let j = 0; j < [38, 100, 156][quality]; j++) {
@@ -1870,7 +2025,7 @@ function frame(now) {
   else if (voyage) travelArt();
   else if (vista) draw();
   else if (!paused) draw();
-  if (fishStart) $("line").style.marginLeft = bob() + "%";
+  if (fishStart) reelTick(dt);
   if (t > toastTime) $("toast").hidden = true;
   requestAnimationFrame(frame);
 }
@@ -1957,6 +2112,7 @@ function shoot(from, to, hostile) {
         dx: Math.cos(a),
         dy: Math.sin(a),
         hostile: true,
+        source: from,
         life: 1.6,
       });
     }
@@ -1968,13 +2124,14 @@ function shoot(from, to, hostile) {
     dx: (to.x - from.x) / d,
     dy: (to.y - from.y) / d,
     hostile,
-    life: 1.1,
+    source: hostile ? from : null,
+    life: hostile ? 1.55 : 1.1,
   });
 }
 function projectiles(dt) {
   for (let s of shots) {
     s.life -= dt;
-    let v = s.hostile ? 3 : 8 + 2 * learn(56);
+    let v = s.hostile ? 4.2 : 8 + 2 * learn(56);
     s.x += s.dx * v * dt;
     s.y += s.dy * v * dt;
     if (s.dart) {
@@ -1988,7 +2145,7 @@ function projectiles(dt) {
         continue;
       }
       if (dist(p, s) < 0.52 && blink <= 0) {
-        p.hp = Math.max(1, p.hp - 9 + 3 * learn(68));
+        if (takeHit(s.source || { i: z(), j: 1 }, 0.72)) return;
         blink = 0.32;
         s.life = 0;
         beep(96);
@@ -2006,7 +2163,7 @@ function projectiles(dt) {
 }
 function newMaze() {
   let n = 15,
-    seed = p.ruin + zones.length * p.floor;
+    seed = p.ruin + zones.length * (p.floor + 4 * ld("maze" + p.ruin));
   maze = Array.from({ length: n }, () => Array(n).fill(1));
   function carve(x, y) {
     maze[y][x] = 0;
@@ -2036,7 +2193,7 @@ function newMaze() {
         maze[y][x] = rand(x, y, seed + 6) < 0.5 ? 3 : 4;
 }
 function ruins(i) {
-  if (p.cleared.includes(i)) return note("สำรวจซากปรักหักพังนี้ครบแล้ว");
+  if (p.cleared.includes(i)) note(dual("เส้นทางใหม่", "New route"));
   p.ruin = i;
   p.floor = 1;
   newMaze();
@@ -2045,7 +2202,7 @@ function ruins(i) {
 function mazePage() {
   page(
     "เขาวงกต • ชั้น " + p.floor + "/3",
-    `<small>หาประตูสีทอง • แดงเสีย 5 HP • เขียวฟื้น 8 HP • ออกแล้วเริ่มชั้นแรก</small><div style="display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap"><canvas id="maze" width="180" height="180" style="position:static;width:min(180px,64vw);height:auto"></canvas><div style="text-align:center">♥ ${Math.ceil(p.hp)}<br>` +
+    `<small>หาประตูสีทอง • แดงเสีย 5 HP • เขียวฟื้น 8 HP • ออกแล้วเริ่มชั้นแรก</small><div style="display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap"><canvas id="maze" width="180" height="180" style="position:static;width:min(180px,64vw);height:auto"></canvas><div style="text-align:center">♥ ${Math.ceil(p.hp)}/${maxhp()}<br>` +
       btn("↑", "stepMaze(0,-1)") +
       "<br>" +
       btn("←", "stepMaze(-1,0)") +
@@ -2076,7 +2233,9 @@ function stepMaze(a, b) {
   p.my = y;
   if (k === 2) {
     if (p.floor === 3) {
-      p.cleared.push(p.ruin);
+      if (!p.cleared.includes(p.ruin)) p.cleared.push(p.ruin);
+      gainLife("maze" + p.ruin);
+      gainLife("fame", 2);
       p.gold += 75;
       p.inv[6] += 2;
       xp(45);

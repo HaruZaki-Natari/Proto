@@ -8,6 +8,11 @@ function naturalWater(x, y) {
   const dx = (x % 160) - 80,
     dy = (y % 160) - 80,
     i = zone(x, y);
+  const [u, v] = piers[i],
+    shore = (dx - u) * Math.sign(u);
+  if (Math.abs(dy - v) <= 2 && Math.abs(shore) <= 3)
+    return shore > 0 && shore + Math.abs(dy - v) < 5;
+  if (bossLand(dx, dy)) return false;
   if (
     dx * dx + dy * dy <= (radiusFor(i) + 2) ** 2 ||
     (dx >= -12 && dx < 12 && dy >= -12 && dy < 12)
@@ -109,6 +114,7 @@ function generateCell(x, y, keep = false) {
   let obj = (type, sub = 0) =>
     (cells[id] = { x: x + 0.5, y: y + 0.5, type, i, sub, id });
   if (
+    keep &&
     (a === -17 || a === 41 || a === -49 + (i % 25)) &&
     (b === -17 || b === 41 || b === 66 - (i % 25))
   ) {
@@ -134,6 +140,8 @@ function generateCell(x, y, keep = false) {
   else if (
     kind === "grass" &&
     !landing &&
+    !bossLand(dx, dy) &&
+    !paving.has(id) &&
     !((x < 4 || x >= N - 4) && Math.abs(dy) < 4) &&
     !((y < 4 || y >= N - 4) && Math.abs(dx) < 4) &&
     (a < 7 || a > 16 || b < 8 || b > 15) &&
@@ -147,6 +155,10 @@ function generateCell(x, y, keep = false) {
     let pick = rand(x, y, 27);
     obj("resource", pick < 0.5 ? 0 : pick < 0.76 ? 1 : 2);
   }
+  if (campPads.has(id)) {
+    kind = "grass";
+    if (cells[id]?.type === "resource") delete cells[id];
+  }
   if (keep) {
     permanent.add(id);
     if (cells[id]) objects.push(cells[id]);
@@ -154,7 +166,10 @@ function generateCell(x, y, keep = false) {
   tiles[y * N + x] = kind;
   if (
     kind === "grass" &&
+    !campPads.has(id) &&
     !landing &&
+    !bossLand(dx, dy) &&
+    !paving.has(id) &&
     Math.abs(dy) > 2 &&
     Math.abs(dx) > 2 &&
     Math.hypot(dx, dy) > radiusFor(i) + 2
@@ -177,7 +192,7 @@ function sample(x, y) {
   return v;
 }
 const grade = (i) => (i * 3 + 2) % 4,
-  radiusFor = (i) => [13.6, 15.6, 19, 23][grade(i)],
+  radiusFor = (i) => [16, 20, 26, 32][grade(i)],
   townRace = (i) => i % 20;
 const siteIcons = [8, 13, 27, 25, 34, 32, 28, 7, 4, 35, 31],
   siteNames = [
@@ -195,6 +210,11 @@ const siteIcons = [8, 13, 27, 25, 34, 32, 28, 7, 4, 35, 31],
   ];
 const cityTypes = ["หมู่บ้านเล็ก", "หมู่บ้านใหญ่", "เมืองเล็ก", "เมืองหลวง"];
 function seedWorld() {
+  for (let i = 0; i < 36; i++) {
+    const pier = piers[i];
+    pier[0] = Math.sign(pier[0]) * (radiusFor(i) + 4);
+    pier[1] = Math.sign(pier[1]) * (5 + (i % 4));
+  }
   for (let i = 0; i < zones.length; i++) {
     let a = center(i),
       place = (dx, dy) =>
@@ -250,6 +270,7 @@ function seedWorld() {
         [18, -7, 5],
         [14, -13, 1],
       );
+    expandDistrict(plan, i);
     for (let [dx, dy, sub] of plan) {
       let x = a.x + dx,
         y = a.y + dy,
@@ -308,6 +329,7 @@ function arrangeStreets() {
     o.x = (id % N) + 0.5;
     o.y = Math.floor(id / N) + 0.5;
   }
+  connectStreets();
 }
 function ensureView() {
   const rx = Math.ceil(W / 64) + 3,
@@ -398,7 +420,7 @@ let streetTime = 0;
 const streetRoutes = new Map();
 function residents(i) {
   if (streetRoutes.has(i)) return streetRoutes.get(i);
-  const count = 6 + grade(i) * 4;
+  const count = 8 + grade(i) * 7;
   const routes = Array.from({ length: count }, (_, j) => {
     const leg = j % 4,
       lane = j % 8 < 4 ? 1 : -1;
@@ -471,6 +493,8 @@ function placeTitle(o) {
     );
   if (o.type === "citizen")
     return o.guard ? "ยาม · " + p.fine : names[(o.i + o.j + 1) % 36];
+  if (o.type === "station" || o.type === "camp") return campHint(o);
+  if (o.type === "patrol" || o.type === "life") return o.label;
   if (o.type === "tunnel") return tunnelName(o);
   if (o.type === "road") return sceneName(o.kind);
   return "";
@@ -604,7 +628,8 @@ function facade(o, x, y) {
   box(x - 12, y - 56, 24, 23, ink);
   box(x - 11, y - 55, 22, 21, "#f4bd67");
   box(x - 10, y - 54, 20, 19, "#392c44");
-  worldIcon(siteIcons[o.sub], x, y - 45, 18);
+  districtTrim(o, x, y);
+  worldIcon(siteIcons[o.sub], x, y - 45, 23);
   for (let d of [-1, 1]) {
     let u = x + 29 * d;
     box(u - 4, y - 22, 8, 10, ink);

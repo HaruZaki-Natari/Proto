@@ -101,6 +101,20 @@ public final class Game extends Activity {
     private byte[] pending;
     private boolean choosing;
     private final class BackupPicker {
+        @JavascriptInterface public void chooseGoogle() {
+            runOnUiThread(() -> {
+                if (choosing) return;
+                try {
+                    choosing = true;
+                    Intent pick = android.accounts.AccountManager.newChooseAccountIntent(
+                        null, null, new String[]{"com.google"}, null, null, null, null);
+                    startActivityForResult(pick, 43);
+                } catch (RuntimeException unavailable) {
+                    choosing = false;
+                    view.evaluateJavascript("googleChoice(false)", null);
+                }
+            });
+        }
         @JavascriptInterface public void write(String data) {
             runOnUiThread(() -> choose(data));
         }
@@ -138,6 +152,12 @@ public final class Game extends Activity {
     }
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == 43) {
+            choosing = false;
+            if (result == RESULT_OK && data != null)
+                view.evaluateJavascript("googleChoice(true)", null);
+            return;
+        }
         if (code != WRITE && code != READ) return;
         byte[] outgoing = pending;
         pending = null;

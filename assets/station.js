@@ -11,18 +11,21 @@ function titleScreen() {
   $("hud").hidden = true;
   let last = 1;
   try {
-    last = Number(localStorage.getItem("af.last"));
+    last = pinnedSlot() || Number(localStorage.getItem("af.last"));
   } catch {}
   last = slots.includes(last) && load(last) ? last : slots.find((i) => load(i));
   frontHero = last ? load(last) : null;
   let open = slots.find((i) => !load(i));
   page(
     "",
-    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.9</p></div><div class="homeActions">' +
+    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.10</p></div><div class="homeActions">' +
+      googleEntry() +
       (frontHero
         ? card(
             actor(frontHero),
-            "เล่นต่อ · " + named(frontHero.slotName || frontHero.name),
+            (pinnedSlot() === last ? "★ " : "") +
+              "เล่นต่อ · " +
+              named(frontHero.slotName || frontHero.name),
             "start(" + last + ")",
             true,
             zones[zone(frontHero.x, frontHero.y)] + " • Lv." + frontHero.level,
@@ -88,7 +91,9 @@ function slotScreen(second = slotPage) {
             '<div class="saveRow">' +
             card(
               s ? actor(s) : glyph(23),
-              s ? named(s.slotName || s.name) : "เริ่มการเดินทาง",
+              s
+                ? (pinnedSlot() === n ? "★ " : "") + named(s.slotName || s.name)
+                : "เริ่มการเดินทาง",
               s ? "start(" + n + ")" : "create(" + n + ",0)",
               false,
               "ช่อง " +
@@ -135,6 +140,14 @@ function slotTools(n, ask = false) {
       (ask
         ? btn("ยืนยันลบเซฟ", "eraseSlot(" + n + ")", true, 33)
         : '<input id="slotName" class="paper" maxlength="24" aria-label="ชื่อเซฟ">' +
+          btn(
+            pinnedSlot() === n
+              ? dual("เลิกปักหมุด", "Unpin slot")
+              : dual("ปักหมุดเซฟ", "Pin slot"),
+            "toggleSlot(" + n + ")",
+            false,
+            37,
+          ) +
           btn("บันทึกชื่อ", "renameSlot(" + n + ")", true, 34) +
           btn("คัดลอกไปช่องว่าง", "copySlot(" + n + ")", false, 36) +
           btn("ลบเซฟ", "slotTools(" + n + ",true)", false, 33)) +
@@ -181,6 +194,8 @@ function eraseSlot(n) {
       JSON.stringify({ until: Date.now() + 604800000, data: s }),
     );
     localStorage.removeItem(key + n);
+    if (+localStorage.getItem("af.pin") === n)
+      localStorage.removeItem("af.pin");
     slotScreen();
   } catch {
     note("ย้ายไปถังขยะไม่ได้");
@@ -440,6 +455,7 @@ function readBackup(data) {
           ),
       );
   }
+  validateFrontier(s, check, int);
   return prepare(expandSave(s));
 }
 function importText(data) {

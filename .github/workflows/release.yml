@@ -1,7 +1,7 @@
 name: Aetherfall Android release
 on:
   push:
-    tags: ['v0.0.9']
+    tags: ['v0.0.10']
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,15 +13,15 @@ jobs:
       - name: Test game and verify signed Android artifact
         run: |
           node tests/game.cjs
-          sha256sum -c release/Aetherfall-0.0.9.apk.sha256
-          apk=release/Aetherfall-0.0.9.apk
+          sha256sum -c release/Aetherfall-0.0.10.apk.sha256
+          apk=release/Aetherfall-0.0.10.apk
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" verify --verbose "$apk"
           for asset in assets/*; do
             unzip -p "$apk" "$asset" | cmp - "$asset"
           done
       - name: Publish signed APK
-        if: github.ref == 'refs/tags/v0.0.9'
+        if: github.ref == 'refs/tags/v0.0.10'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v0.0.9 release/Aetherfall-0.0.9.apk release/Aetherfall-0.0.9.apk.sha256 --verify-tag --latest --title 'Aetherfall 0.0.9' --notes-file RELEASE.md
+        run: gh release create v0.0.10 release/Aetherfall-0.0.10.apk release/Aetherfall-0.0.10.apk.sha256 --verify-tag --latest --title 'Aetherfall 0.0.10' --notes-file RELEASE.md

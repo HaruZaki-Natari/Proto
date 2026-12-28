@@ -48,13 +48,14 @@ function flee() {
   if (q.arm) keepWeapon(q.n, q.rack);
   p.bill = 0;
   p.fine += q.price + 18;
+  p.life.fineTown = z() + 1;
   room = null;
   guard = null;
   resume();
   note("ยามกำลังตามมา");
 }
 function chase(dt) {
-  if (!p.fine) {
+  if (!p.fine || (ld("fineTown") && ld("fineTown") !== z() + 1)) {
     guard = null;
     return;
   }
@@ -88,7 +89,10 @@ function finePage() {
   page(
     "ค่าปรับ",
     btn(
-      "จ่ายเงิน · " + p.fine + " ●",
+      (ld("fineTown") ? tr(zones[ld("fineTown") - 1]) + " · " : "") +
+        "จ่ายเงิน · " +
+        p.fine +
+        " ●",
       "if(pay(p.fine)){p.fine=0;guard=null;resume()}",
       true,
       35,
@@ -255,6 +259,7 @@ function dining() {
     let q = room.order;
     room.eatAt = 0;
     q.eaten = true;
+    p.life["learned" + q.n] = 1;
     p.hp = Math.min(maxhp(), p.hp + q.hp);
     p.mp = Math.min(maxmp(), p.mp + q.mp);
     note("อิ่มแล้ว · +" + q.hp + " HP · +" + q.mp + " MP");
@@ -464,7 +469,13 @@ function roomHint() {
 function school() {
   page(
     "สำนักฝึก",
-    '<small>ซื้อวิชาแรกแล้วใช้แต้มดาวเรียนขั้นต่อไป</small><div class="tiles">' +
+    btn(
+      dual("เรียนธาตุและวิวัฒนาการ", "Elements & evolution"),
+      "classPage()",
+      true,
+      29,
+    ) +
+      '<small>ซื้อวิชาแรกแล้วใช้แต้มดาวเรียนขั้นต่อไป</small><div class="tiles">' +
       branches
         .slice(9)
         .map((s, j) =>
@@ -661,7 +672,9 @@ function homeAction(a) {
   if (n === 4) return archive();
   if (n === 5) return wardrobe();
   if (n === 6) return storagePage();
-  if (n === 17 || n === 19) return craft();
+  if (n === 17) return fieldKitchen();
+  if (n === 10) return fishBook();
+  if (n === 19) return craft();
   if (n === 18) return home();
   if (n === 20) {
     beep(260 + (Math.floor(t * 2) % 6) * 45, 0.5);
@@ -704,7 +717,7 @@ function decorArt(a) {
   prop(n, x, y);
   if (quality && [14, 15, 16, 24].includes(n))
     glow(x, y - 18, 42, n === 15 ? "#83daff72" : "#ffcb6277");
-  if (n === 10) box(x + Math.sin(t) * 9, y - 17, 3, 2, "#ffc393");
+  if (n === 10) aquariumArt(x, y);
 }
 function homeDetails() {
   let h = planFor();

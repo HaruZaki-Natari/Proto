@@ -44,6 +44,13 @@ for (const f of [
   "radiance",
   "field",
   "ranch",
+  "camps",
+  "outposts",
+  "patrol",
+  "life",
+  "guild",
+  "adventure",
+  "horizons",
   "game",
 ])
   vm.runInThisContext(fs.readFileSync("assets/" + f + ".js", "utf8"));
@@ -69,8 +76,10 @@ function reach(type, i = 5) {
 reach("farm");
 assert.equal(p.inv[5], 0);
 reach("fish");
-t = fishStart + 1.57 / 3.3;
-catchFish();
+for (let k = 0; k < 1500 && fishStart; k++) {
+  angling.pressure = angling.y + angling.v * 0.14 > angling.target;
+  reelTick(0.016);
+}
 trade(3, -1);
 trade(5, 1);
 resume();
@@ -80,8 +89,10 @@ p.time += 5;
 reach("farm");
 assert.equal(p.inv[4], 2);
 reach("fish");
-t = fishStart + 1.57 / 3.3;
-catchFish();
+for (let k = 0; k < 1500 && fishStart; k++) {
+  angling.pressure = angling.y + angling.v * 0.14 > angling.target;
+  reelTick(0.016);
+}
 assert.equal(p.inv[3], 1);
 reach("chest");
 p.inv[6]++;
@@ -113,7 +124,7 @@ for (let i = 0; i < zones.length; i++) {
   const b = units.find((e) => !e.j && e.i === i);
   p.x = b.x;
   p.y = b.y;
-  for (let j = 0; j < 15; j++) {
+  for (let j = 0; j < 100; j++) {
     cd = 0;
     attack();
   }
@@ -362,7 +373,7 @@ assert.ok(!ownsLook(4) && !ownsLook(5));
 const origin = center(5);
 p.quests[5] = 1;
 spell();
-assert.equal(p.mp, 60);
+assert.equal(p.mp, maxmp());
 assert.equal(p.magicLocked, true);
 for (let k of [2, 3]) {
   p.x = origin.x + k;
@@ -905,7 +916,7 @@ console.log(
       streetTime = f / 20;
       p.time = f < 300 ? 23.99 : 0.01;
       const people = locals().filter((a) => a.type === "citizen");
-      assert.equal(people.length, 6 + grade(i) * 4);
+      assert.equal(people.length, 8 + grade(i) * 7);
       for (let j = 0; j < people.length; j++) {
         const o = people[j];
         if (prev) {
@@ -955,9 +966,10 @@ console.log(
   const ore = wild.find((o) => o.sub === 1),
     herbs = wild.find((o) => o.sub === 2),
     wood = wild.filter((o) => o.sub === 0);
-  assert.ok(ore && herbs && wood.length >= 2);
+  assert.ok(ore && herbs && wood.length >= 3);
   hold(ore);
-  assert.ok(paused && !gathering);
+  assert.ok(!paused && gathering && !gathering.tier);
+  cancelWork();
   assert.equal(p.inv[1], 0);
   resume();
   hold(herbs, 0.13);
@@ -974,12 +986,12 @@ console.log(
   hold(herbs);
   assert.equal(p.inv[2], 2);
   assert.ok(!active(herbs));
-  hold(wood[0]);
+  hold(wood[0], 4);
   assert.equal(p.inv[0], 1);
-  hold(wood[0]);
+  assert.ok(!active(wood[0]));
   assert.equal(p.inv[0], 1);
   resume();
-  hold(wood[1]);
+  hold(wood[1], 4);
   assert.deepEqual(p.inv.slice(0, 3), [2, 0, 2]);
   getTool(1, false);
   assert.equal(p.tools[1], 1);
@@ -1016,9 +1028,9 @@ console.log(
     }
     exitBuilding();
   }
-  hold(wood[0]);
+  hold(wood[2], 1.6);
   assert.equal(p.inv[0], 2);
-  assert.ok(!active(wood[0]));
+  assert.ok(!active(wood[2]));
   const farm = objects.find((o) => o.type === "farm");
   p.crops[farm.id] = clock() - 0.1;
   hold(farm, 0.2);
@@ -1027,7 +1039,7 @@ console.log(
   assert.equal(p.inv[4], 2);
   assert.deepEqual(readBackup(JSON.stringify(p)).tools, p.tools);
   console.log(
-    "PASS early release, movement cancel, bare-handed start, pickaxe, mining, felling, rice, 36 tool shops and backups",
+    "PASS early release, movement cancel, starter stone, pickaxe, mining, felling, rice, 36 tool shops and backups",
   );
   const stocked = new Set();
   for (let i = 0; i < 36; i++) {
@@ -1302,5 +1314,440 @@ console.log(
     }
   console.log(
     "PASS all 24 tunnel directions without prior discovery, saves, travel unlocks and four corners",
+  );
+}
+// 0.0.10 world simulation and save migration.
+{
+  start(6, 0, 0);
+  stopFilm();
+  resume();
+  lang = "en";
+  function visit(o) {
+    p.x = o.x;
+    p.y = o.y;
+    ensureView();
+    nearCache = null;
+  }
+  assert.equal(campPads.size, 324 * 99);
+  assert.equal(camps.filter(hostileCamp).length, 108);
+  assert.equal(new Set(camps.map((a) => a.race)).size, 20);
+  assert.ok(
+    units.every(
+      (e) => e.outpost != null || !campPads.has((e.y | 0) * N + (e.x | 0)),
+    ),
+  );
+  for (let i = 0; i < 36; i++) {
+    assert.equal(companies[i].filter(hostileCamp).length, 3);
+    assert.equal(new Set(companies[i].map(campRole)).size, 9);
+    for (const a of companies[i]) {
+      assert.equal(zone(a.x, a.y), i);
+      assert.equal(cells[(a.y | 0) * N + (a.x | 0)], a);
+      assert.equal(campObjects(a, true).filter((s) => s.part <= 3).length, 3);
+    }
+  }
+  const a = companies[5].find(hostileCamp),
+    old = JSON.parse(JSON.stringify(p));
+  delete old.posts;
+  delete old.life;
+  old.camps = [a.id];
+  prepare(old);
+  assert.equal(old.posts[a.id], 8);
+  visit(a);
+  draw();
+  assert.equal(nearest().type, "camp");
+  campDo(a.id, 2);
+  assert.ok(hostileCamp(a));
+  campDo(a.id, 1);
+  assert.ok(a.posts.every((e) => e.hp <= Math.ceil(e.max * 0.55)));
+  draw();
+  const kills = p.kills;
+  strike(3.25, 5000);
+  assert.equal(remaining(a), 0);
+  assert.equal(p.kills, kills);
+  assert.equal(
+    campObjects(a, true).filter((o) => o.part >= 10 && o.part <= 12).length,
+    3,
+  );
+  save();
+  start(6);
+  resume();
+  assert.equal(remaining(a), 0);
+  campDo(a.id, 2);
+  assert.ok(!hostileCamp(a));
+  assert.ok(p.camps.includes(a.id));
+  const gold = p.gold;
+  campDo(a.id, 2);
+  assert.equal(p.gold, gold);
+  p.inv[0] = 3;
+  campDo(a.id, 7);
+  assert.equal(campBits(a) & 16, 0);
+  campDo(a.id, 8);
+  assert.equal(campBits(a) >> 5, 1);
+  campDo(a.id, 6);
+  const saved = p.inv.slice();
+  campDo(a.id, 6);
+  assert.deepEqual(p.inv, saved);
+  for (let v of companies[5].filter((o) => !o.band)) {
+    visit(v);
+    draw();
+    interact();
+    assert.ok(p.camps.includes(v.id));
+    campDo(v.id, 4);
+    resume();
+  }
+  console.log(
+    "PASS 324 reserved camps, role distribution, nonlethal combat, burn, reload, capture, repair and daily supplies",
+  );
+  for (let i = 0; i < 36; i++) {
+    visit(center(i));
+    const setSec = (sec) => {
+      p.time = 8 + ((sec - ((i * 37 + 15) % 100) + 100) % 100) / 60;
+    };
+    setSec(17);
+    let q = townCase(i);
+    assert.ok(q.chase);
+    assert.ok(!q.jailed);
+    const thief = patrolObjects(i)[1];
+    visit(thief);
+    assert.equal(nearest().role, 1);
+    let n = p.catches;
+    interact();
+    assert.equal(p.catches, n + 1);
+    intercept(i);
+    assert.equal(p.catches, n + 1);
+    assert.ok(townCase(i).escort);
+    draw();
+    setSec(48);
+    q = townCase(i);
+    assert.ok(q.jailed);
+    assert.equal(dist(q.thief, q.cell), 0);
+    assert.equal(patrolObjects(i).length, 4);
+    draw();
+    setSec(68);
+    q = townCase(i);
+    assert.ok(!q.jailed && dist(q.thief, q.cell) > 1);
+    assert.equal(p.kills, kills);
+    setSec(10);
+    delete p.assists[i];
+    delete p.escorts[i];
+    p.time += 17 / 60;
+    assert.ok(townCase(i).escort);
+    p.time += 21 / 60;
+    assert.ok(townCase(i).jailed);
+  }
+  console.log(
+    "PASS all 36 watch posts, automatic and player-assisted arrests, escort, custody and release",
+  );
+  p.time = 9;
+  visit(center(5));
+  p.inv.fill(999);
+  p.gold = 10000;
+  for (let i = 0; i < 12; i++) {
+    lifeOpen(i);
+    assert.ok(els.panel.innerHTML.includes("lifePage()"));
+  }
+  assert.deepEqual(
+    counts,
+    [150, 100, 200, 100, 80, 100, 150, 80, 60, 250, 144, 200, 100],
+  );
+  for (let g = 0; g < counts.length; g++) {
+    const seen = new Set();
+    for (let k = 0; k < counts[g]; k++) {
+      let name = catalogName(g, k);
+      assert.doesNotMatch(name, /undefined|[ก-๛]/);
+      seen.add(name);
+      catalogArt(g, k);
+    }
+    assert.equal(seen.size, counts[g]);
+    catalogue(g, 0);
+    catalogItem(g, counts[g] - 1);
+    if (![4, 5, 10].includes(g)) {
+      craftVariant(g, 0);
+      assert.ok(catalogCount(g, 0));
+      if (g !== 9 && g !== 12) useVariant(g, 0);
+    }
+  }
+  assert.ok(gearStat(0) > 0 && gearStat(1) > 0 && gearStat(11) > 0);
+  assert.equal(p.weapon, 0);
+  let farm = objects.find((o) => o.type === "farm" && o.i === 5);
+  visit(farm);
+  p.tools[2] = 2;
+  selectCrop(2);
+  resume();
+  interact();
+  assert.ok(p.crops[farm.id]);
+  p.time += 6;
+  interact();
+  workTick(8);
+  assert.ok(ld("veg2"));
+  cookMeal(1);
+  eatMeal(1);
+  assert.ok(fed(1));
+  const f = catchSpecies();
+  fishChoice(f, 0);
+  assert.equal(ld("tank" + f), 1);
+  fishChoice(f, 2);
+  fishChoice(f, 1);
+  assert.equal(ld("release" + f), 1);
+  function freeSpace() {
+    const a = center(5);
+    for (let dy = 8; dy < 30; dy++)
+      for (let dx = 6; dx < 25; dx++) {
+        visit({ x: a.x + dx, y: a.y + dy });
+        if (clearPlace()) return;
+      }
+    throw Error("No free tile");
+  }
+  freeSpace();
+  putLife("stall");
+  restock(2);
+  setAsking(1);
+  p.time = 10.2;
+  lifeTick(0.03);
+  assert.equal(ld("sold"), 1);
+  restock(2);
+  draw();
+  freeSpace();
+  hiveBuild();
+  morning();
+  honey();
+  assert.ok(ld("honey"));
+  freeSpace();
+  putLife("ranch");
+  addPet(4, 1);
+  addPet(6, 3);
+  selectPet(0, true);
+  draw();
+  raceStart();
+  for (let j = 0; j < 4; j++) {
+    visit(p.pin);
+    p.time += 0.12;
+    lifeTick(0.01);
+  }
+  assert.equal(ld("record"), 48);
+  freeSpace();
+  p.plots.push({ x: Math.floor(p.x), y: Math.floor(p.y), w: 4, h: 4 });
+  placeBanner();
+  for (let j = 0; j < 4; j++) civic(1);
+  civic(2);
+  assert.equal(ld("council"), 4);
+  assert.ok(insideWard(p));
+  draw();
+  freeSpace();
+  p.plots.push({ x: Math.floor(p.x), y: Math.floor(p.y), w: 4, h: 4 });
+  p.spouse = 5;
+  familyTable();
+  familyVisit(1);
+  familyVisit(2);
+  p.time = 19;
+  assert.ok(familyHome());
+  draw();
+  const gate = tunnels[0];
+  takeCargo(0, 3);
+  visit(gate);
+  interact();
+  assert.equal(ld("passed"), 1);
+  visit(cargoTarget());
+  unload(false);
+  assert.equal(ld("deliveries"), 1);
+  for (let i = 0; i < 36; i++) {
+    visit(center(i));
+    p.quests[i] = 2;
+    localStory();
+    trackStory(i);
+    visit(p.pin);
+    draw();
+    storyAction(i);
+    finishStory(i, i % 2);
+    assert.equal(ld("local" + i), 2 + (i % 2));
+    draw();
+  }
+  assert.equal(ld("stories"), 36);
+  festival();
+  visit(p.pin);
+  draw();
+  festivalGame((p.day + z()) % 5);
+  assert.equal(ld("festivalWon" + z()), p.day);
+  visit(center(5));
+  meet(0);
+  let beforeKills = p.kills;
+  strike(3, 1000);
+  roadEvents(0.05, 0);
+  assert.equal(p.kills, beforeKills);
+  assert.equal(roadCustody(15).length, 2);
+  p.time += 0.3;
+  assert.ok(roadInCell(5, 1) && roadInCell(5, -1));
+  draw();
+  p.time += 0.48;
+  assert.ok(roadJourney(5, 1).released);
+  const copy = readBackup(JSON.stringify(p));
+  assert.equal(copy.life.stories, 36);
+  assert.equal(copy.catches, 36);
+  assert.equal(copy.posts[a.id], p.posts[a.id]);
+  console.log(
+    "PASS 12 life menus, collection, wearables, crops, cooking, tank, sales, hive, ranch, race, settlement, household, freight, 36 stories, festival, backups",
+  );
+}
+
+// 0.0.10 field, combat, affinity, academy, flight and fishing regressions.
+{
+  start(6, 1, 0);
+  stopFilm();
+  resume();
+  const home = center(5),
+    boss = units.find((e) => !e.j && e.i === 5),
+    initial = p.time;
+  update(0.05);
+  assert.ok(Math.abs(p.time - initial - 0.05 / 60) < 1e-10);
+  assert.ok(
+    els.top.innerHTML.includes("/" + maxhp()) &&
+      els.top.innerHTML.includes("/" + maxmp()),
+  );
+  assert.ok(ld("attuned") & (1 << ld("element")));
+  for (let i = 0; i < 36; i++) {
+    const e = units.find((v) => !v.j && v.i === i),
+      c = center(i);
+    assert.ok(dist(e, c) > radiusFor(i) + 30);
+    assert.equal(sample(e.sx | 0, e.sy | 0), "grass");
+    assert.ok(!campPads.has((e.sy | 0) * N + (e.sx | 0)));
+    assert.ok(
+      objects.filter((o) => o.type === "venue" && o.i === i).length >=
+        [12, 21, 35, 57][grade(i)],
+    );
+  }
+  for (let i = 0; i < 20; i++) {
+    p.race = i;
+    let mods = traitNames().map((_, k) => traitRate(k));
+    assert.ok(mods.some((v) => v > 1) && mods.some((v) => v < 1));
+    assert.ok(raceText(i).includes("−"));
+  }
+  p.race = 0;
+  aim = { at: t - 2, angle: 0 };
+  draw();
+  assert.equal(charge(), 1);
+  attack(0, 1);
+  cancelAim();
+  assert.ok(wave <= 0 && arc > 0);
+  draw();
+  p.x = boss.x - 1;
+  p.y = boss.y;
+  nearCache = null;
+  ensureView();
+  p.hp = 41;
+  strike(1.25, 1);
+  assert.equal(duelZone?.target, boss);
+  assert.ok(combatLeft > 0);
+  combatTick(0.1);
+  assert.equal(p.hp, 41);
+  travelStep(-13, 0);
+  assert.ok(dist(p, duelZone) <= duelZone.r + 0.001);
+  takeFlight(home, "Home");
+  assert.ok(!voyage);
+  draw();
+  strike(0.8, 10000, boss);
+  assert.ok(!duelZone);
+  p.hp = 41;
+  combatTick(3);
+  assert.equal(p.hp, 41);
+  combatTick(1.1);
+  assert.ok(p.hp > 41);
+  guildPin(true);
+  assert.ok(alive(boss) && p.pin);
+  Object.assign(p, home);
+  nearCache = null;
+  combatLeft = 0;
+  findNearby(9);
+  const schoolSite = objects.find(
+    (o) => o.type === "venue" && o.sub === 3 && dist(o, p.pin) < 0.1,
+  );
+  assert.ok(schoolSite);
+  p.x = schoolSite.x;
+  p.y = schoolSite.y;
+  ensureView();
+  interact();
+  assert.ok(inAcademy());
+  classPage();
+  p.inv[1] = 5;
+  p.life.shards = 0;
+  const a = (ld("element") + 1) % 8;
+  pickAffinity(a);
+  assert.equal(p.inv[1], 0);
+  assert.equal(ld("element"), a);
+  assert.equal(affinityScale(a, (a + 7) % 8), 0.45);
+  assert.equal(affinityScale(a, (a + 1) % 8), 1.35);
+  assert.equal(new Set(pathNames()).size, 36);
+  p.level = 15;
+  advanceClass(1);
+  advanceClass(2);
+  assert.equal(ld("tier"), 1);
+  advanceClass(1);
+  advanceClass(1);
+  assert.equal(pathBonus(1), 3);
+  assert.equal(readBackup(JSON.stringify(p)).life.tier, 3);
+  exitBuilding();
+  const dock = objects.find((o) => o.type === "fish" && o.i === 5);
+  p.x = dock.x + Math.sign(dock.x - home.x);
+  p.y = dock.y;
+  nearCache = null;
+  ensureView();
+  p.race = 10;
+  update(0.05);
+  assert.ok(wingLift > 0);
+  draw();
+  Object.assign(p, home);
+  update(0.05);
+  update(0.05);
+  assert.equal(wingLift, 0);
+  p.tools = [0, 0, 0];
+  Object.assign(p, { x: home.x + 38, y: home.y + 24 });
+  ensureView();
+  const mineral = localObjects(16).find(
+    (o) => o.type === "resource" && o.sub === 1 && active(o),
+  );
+  p.x = mineral.x;
+  p.y = mineral.y;
+  ensureView();
+  walking = false;
+  arc = 0;
+  startWork(mineral);
+  workTick(2);
+  assert.ok(gathering && gathering.tier === 0);
+  draw();
+  workTick(3);
+  assert.equal(p.inv[1], 1);
+  for (let i = 0; i < 8; i++) {
+    gainLife("found" + i);
+    const n = ld("found" + i);
+    refineFind(i);
+    assert.equal(ld("found" + i), n - 1);
+  }
+  resume();
+  Object.assign(p, home);
+  p.rod = 0;
+  p.weather = 0;
+  p.time = 0;
+  fish();
+  let easy = angling;
+  resume();
+  p.weather = 2;
+  p.time = 19;
+  fish();
+  assert.ok(
+    angling.rarity === 4 &&
+      angling.width < easy.width &&
+      angling.pace > easy.pace,
+  );
+  const before = p.inv[3];
+  for (let j = 0; fishStart && j < 1200; j++) reelTick(0.02);
+  assert.ok(!fishStart && p.inv[3] === before);
+  fish();
+  for (let j = 0; fishStart && j < 2000; j++) {
+    angling.pressure = angling.y + angling.v * 0.14 > angling.target;
+    reelTick(0.016);
+  }
+  assert.equal(p.inv[3], before + 1);
+  assert.ok(ld("length" + fishHere()));
+  console.log(
+    "PASS new HUD, charge, day rate, arenas and recovery, 20 races, flight, 36 class stages, academy, elements, hand stone, rare loot, fish difficulty and escape",
   );
 }

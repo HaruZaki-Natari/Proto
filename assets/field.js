@@ -10,7 +10,7 @@ function fieldJob(o) {
   if (!o) return -1;
   if (o.type === "farm" && p.crops[o.id] && p.crops[o.id] <= clock()) return 3;
   if (o.type !== "resource") return -1;
-  return o.sub === 0 && !p.tools[0] ? 4 : o.sub;
+  return o.sub;
 }
 function toolFor(job) {
   return job === 3 ? 2 : job < 2 ? job : -1;
@@ -20,26 +20,19 @@ function actionWord(job) {
 }
 const stoneVein = (o) => o.sub === 1 && o.id % 3 === 0;
 function jobHint(o, job) {
-  if (job === 1 && !p.tools[1])
-    return dual("ต้องมีพลั่วขุด · แตะเพื่อดูวิธีทำ", "Pickaxe needed · Tap for recipe");
-  if (job === 4 && p.twigs[o.id] > clock())
-    return dual(
-      "เก็บกิ่งแล้ว · ใช้ขวานโค่นต้นไม้",
-      "Branches taken · Use an axe to fell",
-    );
+  if (job < 2 && !p.tools[job])
+    return dual("กดค้าง • หินทุบ • ", "Hold • Hand stone • ") + tr(items[job]);
   const k = toolFor(job),
     grade = p.tools[k];
   return (
     dual("กดค้าง", "Hold") +
     " · " +
     tr(
-      job === 4
-        ? "กิ่งไม้"
-        : job === 3
-          ? "ข้าว"
-          : stoneVein(o)
-            ? "หินและแร่"
-            : items[job],
+      job === 3
+        ? cropsList()[ld("plant" + o.id)]
+        : stoneVein(o)
+          ? "หินและแร่"
+          : items[job],
     ) +
     (grade
       ? "  /  " + tr(implementsList[k]) + " " + ["", "I", "II", "III"][grade]
@@ -52,6 +45,7 @@ function cancelWork() {
 function startWork(o) {
   const job = fieldJob(o);
   if (
+    duelZone ||
     job < 0 ||
     gathering ||
     room ||
@@ -63,8 +57,6 @@ function startWork(o) {
     dist(o, p) >= 1.65
   )
     return;
-  if ((job === 1 && !p.tools[1]) || (job === 4 && p.twigs[o.id] > clock()))
-    return kitPage(job === 1 ? 1 : 0);
   if (p.riding) return note(dual("ลงจากสัตว์ขี่ก่อน", "Dismount first"));
   if (held || aim || t < dashUntil || arc > 0) return;
   face = Math.sign(o.x - p.x) || face;
@@ -78,7 +70,12 @@ function startWork(o) {
     progress: 0,
     beats: job < 2 ? 3 : 1,
     hit: 0,
-    seconds: [1.65, 1.9, 0.68, 1.15, 0.78][job] * [1, 0.89, 0.67, 0.48][tier],
+    seconds:
+      job < 2 && !tier
+        ? job
+          ? 4.2
+          : 3.6
+        : [1.65, 1.9, 0.68, 1.15, 0.78][job] * [1, 0.89, 0.67, 0.48][tier],
   };
 }
 function bindField() {
@@ -88,6 +85,11 @@ function bindField() {
     spentPress = false;
     if (room || sleeper()) return;
     const o = nearest();
+    if (o?.type === "patrol" && o.role === 1 && o.scene.chase) {
+      spentPress = true;
+      intercept(o.i);
+      return;
+    }
     if (fieldJob(o) < 0) return;
     fieldPointer = e.pointerId;
     spentPress = true;
@@ -158,13 +160,7 @@ function workTick(dt) {
   cancelWork();
   let count = 1,
     item = job === 4 ? 0 : job === 3 ? 4 : job;
-  if (job === 4) {
-    for (const key of Object.keys(p.twigs))
-      if (p.twigs[key] <= clock()) delete p.twigs[key];
-    p.twigs[o.id] = clock() + 12;
-    p.inv[0]++;
-    note(dual("กิ่งไม้ +1 · ทำเครื่องมือในกระเป๋า", "Wood +1 · Tools in Bag"));
-  } else if (job === 3) {
+  if (job === 3) {
     delete p.crops[o.id];
     p.rice = (p.rice || 0) + 1;
     count =
@@ -172,6 +168,12 @@ function workTick(dt) {
       learn(22) +
       (p.job === 2 ? 4 : 2) * (p.end === 2 ? 2 : 1) +
       (q.tier >= 2 ? 1 : 0);
+    if (fed(10)) count++;
+    if (reapCrop(o.id, count)) {
+      burst(o, "#ffcf72");
+      save();
+      return;
+    }
     p.inv[4] += count;
     p.inv[5]++;
     xp(10);
@@ -182,6 +184,7 @@ function workTick(dt) {
       (job < 2 ? learn(20 + job) : 0) +
       (job === 1 ? learn(31) : job === 2 ? learn(32) : 0) +
       (q.tier === 3 ? 1 : 0);
+    if (job < 2 && !q.tier) count = 1;
     if (sharedArea())
       sendPacket(party, { type: "collect", hero: publicHero(), id: o.id });
     p.inv[job] += count;
@@ -197,6 +200,7 @@ function workTick(dt) {
           : ""),
     );
   }
+  if (job < 2) fieldBonus(q, count);
   pickupFX = {
     x: o.x,
     y: o.y,
@@ -277,6 +281,7 @@ function fieldPose(x, y, q, dir) {
   box(5, v - 2, u - 2, 7, ink);
   box(6, v - 1, u - 4, 5, "#6f83aa");
   if (k >= 0 && q.tier) toolArt(k, q.tier, u, v, -0.72 + swing * 2.1, 1.18);
+  else if (k === 0 || k === 1) stoneArt(u, v);
   else if (q.progress > 0.73)
     worldIcon(q.job === 4 ? 0 : q.job === 3 ? 4 : 2, u + 3, v - 3, 12);
   box(u - 2, v - 2, 5, 6, ink);
@@ -379,7 +384,8 @@ function kitPage(selected = 1) {
       .join("　") || "";
   page(
     dual("เครื่องมือ", "Tools") + " · " + p.gold + " ●",
-    '<div class="tiles">' +
+    forageText() +
+      '<div class="tiles">' +
       implementsList
         .map((s, i) =>
           card(
@@ -431,8 +437,8 @@ function kitPage(selected = 1) {
         : "<p>" + dual("เต็มระดับแล้ว", "Fully upgraded") + "</p>") +
       "<p>" +
       dual(
-        "เก็บกิ่งไม้จากต้นไม้สองต้น แล้วเก็บสมุนไพรเพื่อทำเครื่องมือชิ้นแรก เครื่องมือจะหยิบใช้อัตโนมัติเมื่อกดค้าง",
-        "Gather branches from two trees and pick herbs to craft your first tool. Hold the gold button to use tools automatically.",
+        "ใช้หินทุบต้นไม้สองต้น แล้วเก็บสมุนไพรเพื่อทำเครื่องมือชิ้นแรก เครื่องมือจะหยิบใช้อัตโนมัติเมื่อกดค้าง",
+        "Break two trees with your hand stone and pick herbs to craft your first tool. Hold the gold button to use tools automatically.",
       ) +
       "</p><small>" +
       dual("หินสะสม", "Stone") +

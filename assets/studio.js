@@ -225,6 +225,14 @@ function menu(tab = 0, filter = 0, chosen = -1) {
             : "กระเป๋าว่าง • เดินไปหากอสมุนไพรขวาบนของมะลิ แล้วกดค้างเพื่อเก็บ") +
           "</p>"
         : `<div class="detail">${glyph(current)}<div><b>${items[current]} × ${p.inv[current]}</b><small>${itemHelp[current]}</small></div>${current === 7 || current === 8 ? btn("ใช้", "consume(" + current + ")", true, -1) : btn(current === 6 ? "คลัง" : "คราฟต์", current === 6 ? "armory()" : "craft()", false, -1)}</div>`;
+    if (!p.tools[0] || !p.tools[1])
+      body +=
+        '<div class="trait">' +
+        dual(
+          "หินทุบติดตัว • ยืนข้างต้นไม้หรือหินแล้วกดปุ่มทองค้างไว้",
+          "Hand stone • hold the gold button beside a tree or rock",
+        ) +
+        "</div>";
     body += tiles([
       [15, "คราฟต์", "craft()"],
       [
@@ -247,21 +255,29 @@ function menu(tab = 0, filter = 0, chosen = -1) {
         [28, "เพื่อนสัตว์", "petPage()", p.pets.length + " ตัว"],
         [20, "แต่งตัว", "wardrobe()", outfits[p.outfit]],
         [13 + p.weapon, "อาวุธ", "armory()", weapons[p.weapon]],
+        [
+          29,
+          dual("คลาสและธาตุ", "Classes & elements"),
+          "classPage()",
+          classTitle() + " · " + affinityNames()[ld("element")],
+        ],
         [25, "ผังทักษะ", "skillBook()", p.stars + " แต้มดาว"],
       ]) +
+      raceText(p.race) +
       `<h3>พัฒนาตัวละคร · ${p.points} แต้ม</h3>` +
       tiles(
         ["พลังชีวิต", "เวทมนตร์", "โจมตี"].map((a, i) => [
           [28, 29, 13][i],
           a,
           "train(" + i + ")",
-          "+" + p.skill[i],
+          "+" + p.skill[i] + " · +" + [18, 14, 4][i],
         ]),
       ) +
       `<div class="detail">${glyph(21)} เกราะ +${p.armor}　${glyph(22)} เบ็ด +${p.rod}　${glyph(13)} อาวุธ +${p.sword}</div><small>${jobs[p.job]} • ${jobTips[p.job]}</small>`;
   } else if (tab === 2) {
     body =
       tiles([
+        [35, dual("ชีวิตและอาชีพ", "Life & trades"), "lifePage()"],
         [36, "รถด่วน", "routePage()", p.route + "/7 ตอน"],
         [8, "ครัวรถไฟ", "orderPage()"],
         [19, "งานเสริม", "board()"],
@@ -300,13 +316,14 @@ function campList() {
   let known = new Set(p.camps);
   page(
     "ค่ายพัก • " + known.size + "/324",
-    '<p>แตะค่ายที่ค้นพบเพื่อเดินทางฟรี</p><div class="tiles">' +
+    campGuide() +
+      '<p>แตะค่ายที่ค้นพบเพื่อเดินทางฟรี</p><div class="tiles">' +
       camps
         .filter((a) => known.has(a.id))
         .map((a) =>
           card(
             glyph(23),
-            zones[a.i],
+            campName(a),
             "campTrip(" + a.id + ")",
             false,
             Math.floor(a.x) + " · " + Math.floor(a.y),
@@ -320,6 +337,7 @@ function campList() {
 function campTrip(id) {
   let a = camps.find((a) => a.id === id);
   if (!a || !p.camps?.includes(id)) return;
+  if (hostileCamp(a)) return trackCamp(a.id);
   takeFlight(a, "ค่าย • " + zones[a.i]);
 }
 const levels = ["ประหยัด", "สมดุล", "ละเอียด"];
@@ -462,6 +480,7 @@ function motes() {
   }
 }
 function marker(o) {
+  if (o.type === "venue") return;
   const x = X(o.x),
     y = Y(o.y) - elevation(o.x, o.y);
   if (Math.abs(x - W / 2) > W * 0.46 || Math.abs(y - H / 2) > H * 0.45) return;
@@ -518,6 +537,7 @@ function bossHUD(visible) {
 
 function nearbyRoutes() {
   return (
+    extraRoutes() +
     '<h3>ค้นหาจุดใกล้ตัว</h3><div class="tiles">' +
     [
       "ไม้",
@@ -536,6 +556,12 @@ function nearbyRoutes() {
           ),
           v,
           "findNearby(" + i + ")",
+          false,
+          i >= 6
+            ? serviceInfo(i === 15 ? 10 : i - 6)
+            : i === 4
+              ? serviceInfo(9)
+              : "",
         ),
       )
       .join("") +
@@ -555,13 +581,17 @@ function findNearby(index) {
     )
       continue;
     const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
-    if (d < distance && active(o) && discovered(o.x, o.y)) {
+    if (d < distance && active(o)) {
       best = o;
       distance = d;
     }
   }
   if (best) {
     p.pin = { x: best.x, y: best.y };
+    trackName =
+      placeTitle(best) ||
+      tr(best.type === "resource" ? items[best.sub] : labels[best.type]);
+    trackPoint = p.pin;
     if (room?.order && !room.order.paid) return exitBuilding();
     resume();
     note(

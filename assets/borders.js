@@ -31,7 +31,12 @@ function tunnelName(gate) {
   return dual("อุโมงค์", "Tunnel") + " → " + tr(zones[tunnelExit(gate).i]);
 }
 function crossTunnel(gate) {
+  if (duelZone) return note(dual("ยังอยู่ในเขตต่อสู้", "Finish combat first"));
   const target = tunnelExit(gate);
+  if (ld("cargo") === tunnels.indexOf(gate) + 1) {
+    p.life.passed = 1;
+    p.pin = center(target.i);
+  }
   resetInput();
   dashUntil = arc = wave = 0;
   trail = [];

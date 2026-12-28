@@ -368,4 +368,91 @@ assert.equal(win.eval("p.y"), 957.5);
 assert.equal(JSON.parse(win.localStorage.getItem("aetherfall.0013")).y, 957.5);
 assert.deepEqual(errors, []);
 console.log("DOM PASS bilingual run toggle and one-tap tunnel arrival");
+// Hold the stick with the primary touch, then dash with a second pointer.
+win.eval(
+  "Object.assign(p,center(5));resetInput();setRun(true);roll=0;update(.01)",
+);
+const stick = id("stick"),
+  dodge = id("rollBtn");
+stick.getBoundingClientRect = () => ({ x: 0, y: 0, width: 100, height: 100 });
+function finger(el, type, n, x, y) {
+  const ev = new win.Event(type, { bubbles: true, cancelable: true });
+  Object.assign(ev, {
+    pointerId: n,
+    isPrimary: n === 1,
+    button: 0,
+    pointerType: "touch",
+    clientX: x,
+    clientY: y,
+  });
+  el.dispatchEvent(ev);
+}
+finger(stick, "pointerdown", 1, 80, 20);
+const before = win.eval("p.x");
+finger(dodge, "pointerdown", 2, 400, 320);
+assert.ok(win.eval("t<dashUntil && dodgeX>.7 && dodgeY<-.7 && stickID===1"));
+finger(stick, "pointercancel", 2, 0, 0);
+finger(dodge, "pointerup", 2, 400, 320);
+win.eval("update(.05)");
+assert.ok(win.eval("p.x") > before + 0.44);
+assert.equal(win.eval("stickID"), 1);
+finger(stick, "pointermove", 1, 50, 85);
+win.eval("t+=.25;update(.05)");
+assert.ok(
+  win.eval("walking && ay===1 && ax===0 && runEnabled && runAngle>1.55"),
+);
+finger(stick, "pointerup", 1, 50, 85);
+assert.ok(win.eval("stickID===null&&ay===0"));
+win.eval("t+=2;update(.05);roll=0");
+win.onkeydown({ code: "KeyA" });
+win.onkeydown({ code: "ShiftLeft" });
+assert.equal(win.eval("dodgeX"), -1);
+win.onkeyup({ code: "KeyA" });
+win.onkeyup({ code: "ShiftLeft" });
+win.journal();
+click("Life & trades");
+click("Regional collection");
+click("Arms");
+click("Dirk");
+assert.ok(id("panel").textContent.includes("Make"));
+win.eval("resume();journal()");
+click("Camps & flags");
+click("Track raiders");
+assert.ok(win.eval("p.pin&&camps.some(a=>dist(a,p.pin)<.01&&hostileCamp(a))"));
+assert.deepEqual(errors, []);
+console.log(
+  "DOM PASS simultaneous touch dash, joystick continuity, keyboard, collection and raider tracking",
+);
+win.eval("resume();skillBook(9)");
+click("Track school");
+assert.ok(
+  win.eval(
+    'p.pin&&objects.some(o=>o.type==="venue"&&o.sub===3&&dist(o,p.pin)<.1)',
+  ),
+);
+win.eval("classPage()");
+assert.ok(id("panel").textContent.includes("Evolution"));
+click("✕");
+win.fish();
+const holdLine = id("pressure");
+finger(holdLine, "pointerdown", 11, 1, 1);
+assert.ok(win.eval("angling.pressure"));
+finger(holdLine, "pointercancel", 11, 1, 1);
+assert.ok(!win.eval("angling.pressure"));
+click("✕");
+assert.equal(win.eval("fishStart"), 0);
+win.eval("titleScreen();slotTools(3)");
+click("Pin slot");
+win.titleScreen();
+assert.equal(win.eval("frontHero.slot"), 3);
+assert.match(id("panel").textContent, /Google/);
+win.googleAccount();
+assert.match(id("panel").textContent, /Drive/);
+win.slotTools(3);
+click("Unpin slot");
+assert.equal(win.pinnedSlot(), 0);
+assert.deepEqual(errors, []);
+console.log(
+  "DOM PASS skill tracker, class tree, touch fishing, pin toggling and Google picker fallback",
+);
 dom.window.close();

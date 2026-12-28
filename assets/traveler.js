@@ -119,6 +119,7 @@ function figure(
     seated ? 3 : hovering ? -3 - Math.round(Math.sin(t * 3) * 2) : 0,
   );
   if (o.race === 16) c.globalAlpha *= 0.77;
+  if (wingRace(o.race) || o.back) featherArt(o);
   const tx = headCol(o) * 32,
     ty = (o.outfit * 6 + pose) * 40;
   if (mounted) {
@@ -148,6 +149,24 @@ function figure(
       seated ? 32 : 40,
     );
   c.translate(0, breath);
+  if (o === p && p.life && ld("gear2")) {
+    const fabric = fabrics[(ld("gear2") - 1) % 20];
+    box(-7, -13, 14, 4, fabric[0]);
+    box(-7, -13, 14, 2, fabric[1]);
+    box(-3, -13, 5, 4, fabric[2]);
+    box(-9, -15, 3, 5, fabric[1]);
+    box(6, -15, 3, 5, fabric[1]);
+  }
+  if (o === p && p.life && ld("gear3")) {
+    const id = ld("gear3") - 1,
+      hue = fabrics[id % 10],
+      j = Math.floor(id / 10);
+    const x = [-9, -8, 3, -9, -10, 8, 0, 9, -7, 8][j],
+      y = [-15, -17, -13, -23, -29, -26, -15, -8, -26, -30][j];
+    box(x - 2, y - 2, 5, 5, ink);
+    box(x - 1, y - 1, 3, 3, hue[1]);
+    box(x, y - 2, 2, 2, hue[2]);
+  }
   if (seated)
     for (let j of [-5, 2]) {
       box(j, -6, 5, 5, "#364061");
@@ -167,7 +186,7 @@ function figure(
     }
   }
   if (b.naturalWidth || b.width)
-    for (const n of adorn(o))
+    for (const n of adorn(o).filter((n) => n < 44 && n !== 8 && n !== 9))
       c.drawImage(
         b,
         (n % 8) * 48,
@@ -179,6 +198,7 @@ function figure(
         48,
         48,
       );
+  if (o.race === 8 || o.race === 9) hornArt(o);
   c.restore();
 }
 function person(x, y, h, coat, walk = false) {
@@ -244,6 +264,7 @@ function atelier(edit) {
     designTab === 0
       ? "<small>ยืนยันแล้วเปลี่ยนเผ่าไม่ได้</small>" +
         choices("เผ่า", "race", peoples) +
+        raceText(o.race) +
         ["height", "shape"]
           .map(
             (key, j) =>

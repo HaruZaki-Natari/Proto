@@ -111,6 +111,7 @@ function companion(x, y) {
 function rideSpeed() {
   return p.riding
     ? 1.6 +
+        Number(fed(1)) * 0.34 +
         (spurUntil > t ? 0.62 : 0) +
         learn(36) * 0.25 +
         Math.min(0.25, (p.pets[p.buddy]?.bond || 0) * 0.025)
@@ -400,11 +401,12 @@ function fieldHint(h) {
 }
 function livingTick(dt) {
   embers = embers.filter((e) => (e.life -= dt) > 0);
-  if (!room && insideWard(p) && learn(34))
+  if (!combatLeft && !room && insideWard(p) && learn(34))
     p.hp = Math.min(p.hp + dt * 3, maxhp());
 }
 
 function insideWard(o) {
+  if (p?.life?.ward && dist(o, lifeSpot("flag")) < realmRadius()) return true;
   let x = (o.x % 160) - 80.5,
     y = (o.y % 160) - 80.5;
   return x * x + y * y <= radiusFor(zone(o.x, o.y)) ** 2;
@@ -416,7 +418,11 @@ function burn(o) {
   beep(144, 0.12);
 }
 function scorch(e) {
-  if (e.beast || !insideWard(e)) return false;
+  if (e.beast || e.outpost != null || !insideWard(e)) return false;
+  if (e.bandit) {
+    disarmRoad(e);
+    return true;
+  }
   burn(e);
   Object.assign(e, { x: e.sx, y: e.sy, hp: e.max, wind: 0, dead: clock() + 5 });
   return true;

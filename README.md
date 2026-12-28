@@ -1,6 +1,6 @@
 # Aetherfall • เศษเสียงแห่งระฆัง
 
-[ดาวน์โหลด APK 0.0.9](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.9/Aetherfall-0.0.9.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.9.apk.sha256)
+[ดาวน์โหลด APK 0.0.10](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.10/Aetherfall-0.0.10.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.10.apk.sha256)
 
 ![ถนนในธารมรกต สะพานไม้กลางฝน และปากอุโมงค์ประจำเขต](crossings.png)
 
@@ -8,17 +8,21 @@
 
 เกมผจญภัย Pixel Art ภาษาอังกฤษและไทย เปลี่ยนภาษาได้ที่หน้าไตเติล **English → ไทย** เล่นคนเดียวได้แบบออฟไลน์บน Android 8 ขึ้นไปที่ใช้ WebView รุ่นใหม่ สำรองเซฟแล้วติดตั้ง APK ทับแอปเดิมเพื่อรักษาเซฟ หรือเปิด `assets/index.html` ในเบราว์เซอร์เพื่อเล่นเวอร์ชันเว็บ เซฟของทั้งสองแบบแยกกัน
 
-## ออกเดินทางใน 0.0.9
+## ออกเดินทางใน 0.0.10
 
-แอป Android เล่นแนวนอนเต็มจอทั้งสองด้าน แตะ **วิ่ง / Run** หรือกด **F** เพื่อสลับเดินกับวิ่งกลางแจ้ง เดินจากทางแยกกลางธารมรกตไปทางซ้ายประมาณ 30 ช่องจะถึงสะพานไม้ ท่าตกปลาอยู่ริมแม่น้ำทางใต้ของสะพาน
+เปิด **เควส → ค่ายและธง** เพื่อหาค่ายมิตรหรือค่ายเถื่อน และ **เควส → ชีวิตและอาชีพ** เพื่อเริ่มเปิดร้าน ปลูกพืช ทำอาหาร หรือตามคดีในเมือง เมืองและหมู่บ้านทั้ง 36 เขตมีขนาดต่างกัน หนึ่งวันในเกมใช้เวลาเล่น 24 นาที
 
-ตามถนนไปถึงขอบโลกแล้วแตะ **สำรวจ / Explore** ที่ปากอุโมงค์เพื่อข้ามไปฝั่งตรงข้ามได้ทันที อุโมงค์ทั้ง 12 คู่ใช้ได้ตั้งแต่ก่อนเปิดหมอก การปลดจุดบินยังต้องเดินเข้ากลางเมือง
+![ค่าย การเผาเสบียง พรานและห้องขัง](outposts.png)
+
+ใช้จอยเดินค้างไว้แล้วแตะ **Dash** ด้วยอีกนิ้ว กดโจมตีค้างเพื่อดูเปอร์เซ็นต์ชาร์จเหนือหัว เมื่อเปิดฉากตีมอนสเตอร์นอกบาเรียต้องสู้ในเขตที่กำหนด แตะมินิแมพเพื่อหาลานบอส ท่าตกปลา ร้านค้า และสำนักฝึก
+
+![การชาร์จและปล่อยฟัน ลานบอส บินข้ามน้ำและเมือง](horizons.png)
 
 ## ก้าวแรกในต่างโลก
 
 - เลือกช่องว่างจาก 6 ช่อง ตั้งชื่อ เลือกเผ่าได้จาก 20 เผ่า ปรับรูปร่าง หน้าตา ชุดและพรสวรรค์ เลือกเผ่าได้ครั้งเดียว คัทซีนจะเริ่มเองและข้ามได้ มีแสงขาววาบตอนรถชน ปรับลดแสงวาบได้จากหน้าตั้งค่า
-- เริ่มด้วยหมัดเปล่า 0 เหรียญและกระเป๋าว่าง คุยกับมะลิ เดินไปหาสมุนไพรสองกอทางขวาบน กดปุ่มทองค้างไว้จนแถบเต็ม แล้วกลับมาส่ง 3 ชิ้นเพื่อปลดล็อกเวท
-- หาไม้จากกิ่งไม้สองต้นกับสมุนไพร 1 ชิ้น ทำพลั่วขุดที่ **กระเป๋า → เครื่องมือ** หรือแวะร้านช่างเพื่อซื้อเครื่องมือ ใช้พลั่วขุดกับแร่และหิน ขวานกับต้นไม้ และเคียวกับแปลงข้าว
+- เริ่มด้วยหมัดเปล่า หินทุบติดตัวและ 0 เหรียญ คุยกับมะลิ เดินไปหาสมุนไพรสองกอทางขวาบน กดปุ่มทองค้างไว้จนแถบเต็ม แล้วกลับมาส่ง 3 ชิ้นเพื่อปลดล็อกเวท
+- กดปุ่มทองค้างเพื่อใช้หินทุบต้นไม้หรือก้อนแร่ เก็บไม้ 2 ชิ้นกับสมุนไพร 1 ชิ้นแล้ว ทำพลั่วขุดที่ **กระเป๋า → เครื่องมือ** หรือแวะร้านช่างเพื่อซื้อเครื่องมือ ใช้พลั่วขุดกับแร่และหิน ขวานกับต้นไม้ และเคียวกับแปลงข้าว
 - ล่าและจับสัตว์ได้ 24 ชนิด มีสีและลายให้สะสมชนิดละ 6 แบบ ขี่ได้ 16 ชนิด ใช้ปุ่ม **คำสั่ง** เพื่อสั่งรอ เรียกกลับ ขึ้นขี่ หรือใช้สกิลคู่หู
 - เดินหาหุ่นโชว์ในร้านผ้าเพื่อทดลองสวมชุดใหม่ 10 แบบตามเมืองต่าง ๆ ชุดที่ซื้อแล้วจะอยู่ในตู้เสื้อผ้าของเซฟนั้น
 - เปิด **เควส → รถด่วนข้ามโลก** เพื่ออ่านจดหมาย 7 ตอนและเลือกบทส่งท้าย เดินเปิดหมอกบนแผนที่ สำรวจ 36 ชุมชนและ 324 ค่าย พักที่ลานชมวิว ตามหาสัตว์ขี่และร้านลับ
@@ -42,6 +46,6 @@ The Android app loads bundled Canvas and JavaScript assets in a Java WebView. So
 - Run `python tools/pixel.py` to regenerate the sprite sheets or `python tools/offline.py` to generate the standalone web edition in `build/Aetherfall.html`.
 - Use a JDK and Android build tools with aapt, d8, zipalign and apksigner. Set `ANDROID_JAR` to an Android 35 platform jar, `KEYSTORE` to your private signing keystore outside the repository and `SIGN_PASS` to its password. Run `sh build.sh`. Use a single signing key with the same password and keep a private backup for future upgrades.
 
-The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.9`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
+The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.10`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
 
 English is the initial language and Thai can be selected on the title screen. Buildings use shared layouts with regional furnishing variations. Full NPC schedules and a persistent multiplayer server remain future work.

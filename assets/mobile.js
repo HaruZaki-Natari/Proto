@@ -238,6 +238,7 @@ function direction() {
     b = p.pin.y - p.y;
   return (
     "⚑ " +
+    (trackPoint === p.pin ? trackName + " " : "") +
     "→↘↓↙←↖↑↗"[(Math.round((Math.atan2(b, a) * 4) / Math.PI) + 8) % 8] +
     " " +
     Math.round(Math.hypot(a, b)) +

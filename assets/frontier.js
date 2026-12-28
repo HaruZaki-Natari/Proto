@@ -46,7 +46,7 @@ const talents = [
 ];
 function unlock(i) {
   if (i >= 45 && !p.lessons.includes(Math.floor(i / 5)))
-    return note("เรียนที่สำนักฝึกก่อน");
+    return page("สำนักฝึก", "<p>เรียนที่สำนักฝึกก่อน</p>" + schoolLink());
   if (learn(i)) return;
   if (i % 5 && !learn(i - 1)) return note("เรียนทักษะก่อนหน้าก่อน");
   if (!p.stars) return note("เลเวลอัปเพื่อรับแต้ม");
@@ -63,6 +63,8 @@ function chooseSpell(j) {
 }
 function prepare(s) {
   initExpedition(s);
+  prepareFrontier(s);
+  prepareLife(s);
   s.tools ??= [0, 0, 0];
   s.stone ??= 0;
   s.twigs ??= {};
@@ -177,6 +179,8 @@ function attack(angle = null, power = 0) {
   if (p.dartMode) return fireDart(angle);
   let w = p.weapon;
   cd = [0.34, 0.48, 0.76, 0.5, 0.27 - 0.05 * learn(71)][w];
+  if (ld("handle") === 1) cd += 0.06;
+  if (ld("handle") === 2) cd *= 0.89;
   let target = combatUnits()
     .filter(
       (e) =>
@@ -199,7 +203,7 @@ function attack(angle = null, power = 0) {
     ([12, 15, 32, 14 + 6 * learn(10), 6 + 4 * learn(0)][w] +
       (w === 4 ? 0 : (p.sword + (p.job === 0 ? 1 : 0)) * 5) +
       p.level +
-      p.skill[2] * 3 +
+      p.skill[2] * 4 +
       (p.pet && !p.stay ? 5 : 0) +
       (p.end === 3 ? 10 : 0)) *
       (1 + power * 1.65) *
@@ -216,6 +220,8 @@ function attack(angle = null, power = 0) {
       ][w]) *
       (1 + (w <= 2 ? 0.2 * learn(49) : 0)),
   );
+  if (ld("handle") === 2) dmg = Math.max(1, dmg - 2);
+  dmg += gearStat(0) + gearStat(8) + gearStat(11) + 5 * Number(fed(3));
   beep(130 + w * 42 + power * 130);
   if (w === 3) {
     for (let a of learn(13) ? [-0.18, 0, 0.18] : [0])
@@ -234,11 +240,8 @@ function attack(angle = null, power = 0) {
     [1.9, 2.85 + learn(11), 2.2, 0, 1.36][w] +
     power * 0.78 +
     0.4 * (w === 4 ? learn(72) : learn(48));
+  if (ld("handle") === 1) reach += 0.35;
   strike(reach, dmg, p, w === 2 || (w === 4 && learn(4)) ? null : heading);
-  if (power > 0.9) {
-    burst(p, "#ffe18c");
-    wave = 0.24;
-  }
 }
 function castMagic() {
   let cost = 20 - 5 * learn(15);
@@ -272,6 +275,10 @@ function castMagic() {
 function evade() {
   if (room || paused || roll > 0) return;
   cancelWork();
+  const [x, y] = motionInput(),
+    length = Math.hypot(x, y);
+  dodgeX = length > 0.1 ? x / length : facingNorth ? 0 : face;
+  dodgeY = length > 0.1 ? y / length : facingNorth ? -1 : 0;
   roll = 1.42 - 0.19 * learn(50) - 0.5 * learn(6);
   blink = 0.28 + 0.24 * learn(7);
   dashUntil = t + 0.18 + 0.05 * learn(51) + 0.07 * learn(5);
@@ -311,8 +318,7 @@ function combatFX(x, y) {
         q === 1 ? "#ffcb59" : "#bcffff",
       );
     }
-    ring(x, y - 9, 20 + q * 9, q === 1 ? "#ffc164" : "#7fefff");
-    glow(x, y - 10, 30, "rgba(255,206,72," + q * 0.6 + ")");
+    chargeArt(x, y, q);
   }
   if (arc > 0) {
     let col = ["#ffda83", "#baffea", "#ff9544", "#8cf8ef", "#fff5b7"][w];
@@ -430,6 +436,7 @@ function freeLand(x, y) {
     y >= 0 &&
     x < N &&
     y < N &&
+    !reservedGround(id) &&
     sample(x, y) === "grass" &&
     (!cells[id] || cells[id].type === "resource") &&
     !p.build[id] &&
@@ -627,6 +634,7 @@ function meet(i, o = p) {
         j: 7,
         i: z(),
         bandit: true,
+        flank: d,
         hp: 30,
         max: 30,
         delay: 0,
@@ -776,6 +784,7 @@ function wander(e, d, dt) {
 function demon(e, x, y) {
   let k = e.kind,
     b = y - 14 + Math.round(Math.sin(t * 5 + e.sx) * 2);
+  if (e.outpost != null) return drawRaider(e, x, y);
   if (e.bandit) {
     person(x, y, 3, "#632c40", true);
     box(x - 9, y - 18, 18, 4, ink);
@@ -937,6 +946,7 @@ function terrain(x, y) {
   c.save();
   c.translate(0, -h);
   tile(x, y);
+  pavingArt(x, y, a, b, zone(x, y));
   if (h > v) {
     box(a, b + 32, 32, h - v, "#654452");
     box(a, b + 32, 32, Math.min(h - v, 4), "#ac7658");

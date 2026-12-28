@@ -69,6 +69,13 @@ function player(hair) {
     "radiance",
     "field",
     "ranch",
+    "camps",
+    "outposts",
+    "patrol",
+    "life",
+    "guild",
+    "adventure",
+    "horizons",
     "game",
   ];
   const source = scripts
@@ -121,6 +128,32 @@ async function wait(fn, what) {
   await wait(
     () => guest("guestMode() && party.mobs"),
     "host accepted, world sync",
+  );
+  host("p.inv[0]=2;offerTrade(0)");
+  guest("p.inv[1]=2;offerTrade(1)");
+  await wait(
+    () => host("party.wanted===1") && guest("party.wanted===0"),
+    "two-way offer",
+  );
+  host("readyTrade()");
+  guest("offerTrade(-1)");
+  await wait(
+    () => host("!party.ready&&party.wanted==null&&p.inv[0]===2"),
+    "withdrawal cancels pending approvals",
+  );
+  guest("offerTrade(1)");
+  await wait(() => host("party.wanted===1"), "revised offer");
+  guest("readyTrade()");
+  host("readyTrade()");
+  await wait(
+    () =>
+      host("p.inv[0]===1&&p.inv[1]===1") && guest("p.inv[0]===1&&p.inv[1]===1"),
+    "both confirmed and paid once",
+  );
+  host("signalHere()");
+  await wait(
+    () => guest("party.rally&&dist(p,party.rally)===0"),
+    "meeting point",
   );
   guest("p.x+=2;p.y-=3;draw()");
   await wait(() => host("party.friend.y===p.y-3"), "guest position");
@@ -183,7 +216,45 @@ async function wait(fn, what) {
     () => host("party.friend.y===N-2.5 && p.y<N/2"),
     "tunnel crossing without dragging host",
   );
+  for (const peer of [host, guest])
+    peer(
+      "globalThis.raid=companies[5].find(hostileCamp);p.x=raid.x;p.y=raid.y;nearCache=null;ensureView()",
+    );
+  await wait(
+    () =>
+      guest(
+        "sharedArea() && party.mobs.filter(e=>e.outpost===raid.id).length===3",
+      ),
+    "three raiders synced",
+  );
+  guest("campDo(raid.id,1)");
+  await wait(
+    () => host("campBits(raid)===16") && guest("campBits(raid)===16"),
+    "guest burns the supply store",
+  );
+  guest("strike(3.2,1000)");
+  await wait(
+    () => host("!remaining(raid)") && guest("!remaining(raid)"),
+    "host records three surrenders",
+  );
+  guest("campDo(raid.id,2)");
+  await wait(
+    () => host("p.camps.includes(raid.id)") && guest("!hostileCamp(raid)"),
+    "shared flag raised",
+  );
+  for (const peer of [host, guest])
+    peer("Object.assign(p,center(5));p.time=8+17/60");
+  await wait(
+    () => guest("sharedArea() && townCase(5).chase"),
+    "theft near both players",
+  );
+  guest("p.x+=townCase(5).thief.x;p.y+=townCase(5).thief.y;intercept(5)");
+  await wait(
+    () => host("p.catches===1") && guest("townCase(5).escort"),
+    "guest intercept and host escort",
+  );
   guest("draw();p.gold=300;save();leaveWorld()");
+  assert.ok(guest("hostileCamp(raid)&&!p.camps.includes(raid.id)"));
   assert.equal(guest("p.gold"), 300);
   assert.equal(guest("load(1).gold"), 300);
   assert.equal(guest("dist(p,center(5))"), 0);

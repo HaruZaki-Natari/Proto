@@ -78,6 +78,7 @@ function respawn() {
   resume();
 }
 function takeFlight(o, name) {
+  if (duelZone) return note(dual("ยังอยู่ในเขตต่อสู้", "Finish combat first"));
   if (!o) return;
   if (room?.order && !room.order.paid) return exitBuilding();
   room = null;
@@ -255,7 +256,7 @@ function surveyInfo() {
         house: "บ้านพัก",
         ruin: "ปากถ้ำ",
         portal: "เสาหิน",
-        camp: "ค่ายพัก",
+        camp: o.type === "camp" ? campName(o) : "",
       }[o.type] ||
       (o.type === "resource"
         ? items[o.sub]
@@ -277,10 +278,14 @@ function surveyInfo() {
     " · " +
     Math.floor(o.y) +
     "<p><small>" +
-    k +
+    (o.type === "venue"
+      ? serviceInfo(o.sub)
+      : o.type === "shop"
+        ? serviceInfo(9)
+        : k) +
     "</small></p>" +
     (chart.mark ? btn("ปักหมุด", "pinSurvey()", true, 37) : "") +
-    (o.type === "camp" && p.camps.includes(o.id)
+    (o.type === "camp" && !hostileCamp(o) && p.camps.includes(o.id)
       ? btn("บินไปค่าย", "campTrip(" + o.id + ")", true, 23)
       : "") +
     (p.gates.includes(i)
@@ -333,7 +338,7 @@ function radar(full = false) {
       x < Math.min(N, x0 + span);
       x += step
     ) {
-      if (!discovered(x, y)) continue;
+      if (full && !discovered(x, y)) continue;
       let id = y * N + x,
         k = tiles[id] || sample(x, y);
       m.fillStyle =
@@ -359,7 +364,11 @@ function radar(full = false) {
     m.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3);
     m.fillStyle = col;
     m.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
-    if (full && icon != null && $("glyphs").naturalWidth) {
+    if (
+      r >= 4 &&
+      icon != null &&
+      ($("glyphs").naturalWidth || $("glyphs").width)
+    ) {
       m.imageSmoothingEnabled = false;
       m.drawImage(
         $("glyphs"),
@@ -387,7 +396,7 @@ function radar(full = false) {
   if (!full || span < 230) {
     let sc = full ? mapLocal(x0, y0, span) : localObjects(17);
     for (let o of sc.concat(built())) {
-      if (!discovered(o.x, o.y) || !active(o)) continue;
+      if ((full && !discovered(o.x, o.y)) || !active(o)) continue;
       if (full && chart.filter === 1 && o.type === "resource") {
         dot(
           o,
@@ -399,9 +408,17 @@ function radar(full = false) {
       } else if (placeColor[o.type] && (!full || !chart.filter)) {
         dot(
           o,
-          placeColor[o.type],
-          full ? (span < 32 ? 10 : span < 70 ? 6 : 3) : 1,
-          span < 32
+          o.type === "camp" ? campColor(o) : placeColor[o.type],
+          full
+            ? span < 32
+              ? 10
+              : span < 70
+                ? 6
+                : 3
+            : ["venue", "shop", "fish", "camp", "tunnel"].includes(o.type)
+              ? 4
+              : 1,
+          span < 35
             ? {
                 venue: siteIcons[o.sub],
                 farm: 4,
@@ -436,12 +453,7 @@ function radar(full = false) {
   }
   if (!full)
     for (let a of worldUnits())
-      if (
-        Math.abs(a.x - p.x) < 17 &&
-        Math.abs(a.y - p.y) < 17 &&
-        discovered(a.x, a.y) &&
-        alive(a)
-      )
+      if (Math.abs(a.x - p.x) < 17 && Math.abs(a.y - p.y) < 17 && alive(a))
         dot(a, a.beast ? "#efdb83" : "#ff354b", a.j ? 1 : 2);
   if (full && !chart.filter) {
     for (let i of p.gates) {
@@ -452,7 +464,7 @@ function radar(full = false) {
     if (span >= 230)
       for (let a of camps)
         if (p.camps.includes(a.id)) {
-          dot(a, "#ffa232", 3);
+          dot(a, campColor(a), 3);
           chart.points.push(a);
         }
   }

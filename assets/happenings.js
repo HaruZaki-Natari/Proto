@@ -17,7 +17,7 @@ function stageScene(dx, dy, kind) {
       y > N - 3 ||
       dist({ x, y }, center(zone(x, y))) < radiusFor(zone(x, y)) + 5 ||
       ["water", "bridge"].includes(sample(x | 0, y | 0)) ||
-      permanent.has((y | 0) * N + (x | 0)) ||
+      reservedGround((y|0)*N+(x|0)) || permanent.has((y | 0) * N + (x | 0)) ||
       p.build[(y | 0) * N + (x | 0)]
     )
       continue;
