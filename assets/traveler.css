@@ -585,3 +585,16 @@
     min-height: 39px;
   }
 }
+#hud #runBtn {
+  border-radius: 50%;
+  color: #b4ffe9;
+  border-color: #85dacb;
+  background: linear-gradient(145deg, #286870, #15283e);
+}
+#hud #runBtn[aria-pressed="true"] {
+  color: #42293a;
+  text-shadow: none;
+  background: linear-gradient(145deg, #fef2ab, #f4a956);
+  border-color: #fff6bb;
+  box-shadow: 0 0 10px #fdd96888, inset 0 0 0 2px #ffda8e, 0 3px #864731;
+}

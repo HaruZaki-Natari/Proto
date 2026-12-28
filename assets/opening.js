@@ -1215,8 +1215,6 @@ function drawOpening(s, u, talking) {
       B,
       grad(B * 0.24, B * 1.15, "#05091a00", "#05091afc"),
     );
-    rect(-L, -B * 0.85, 2 * L, 7, "#080916");
-    rect(-L, B * 1.15 - 7, 2 * L, 8, "#080916");
   }
   if (s === "walk" && u < 1) fill("rgba(9,8,24," + (1 - u) + ")");
   if (s === "temple" && q > 0.8 && opening[film.index + 1]?.shot === "end")
@@ -1231,7 +1229,7 @@ function drawOpening(s, u, talking) {
         : "none";
   canvas.style.transform =
     s === "drop" && u > 0.59 && u < 0.95
-      ? "translateY(" + Math.sin(t * 70) * 3 + "px)"
+      ? "translateY(" + Math.sin(t * 70) * 3 + "px) scale(" + (1 + 8 / innerHeight) + ")"
       : "none";
 }
 // All sound is generated locally. Disconnecting the bus also cuts pending notes.

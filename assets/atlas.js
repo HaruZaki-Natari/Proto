@@ -99,6 +99,9 @@ function endFlight() {
   if (!voyage) return;
   const { x, y, name } = voyage;
   voyage = null;
+  arrive(x, y, name);
+}
+function arrive(x, y, name) {
   p.x = x;
   p.y = y;
   shots = [];
@@ -109,11 +112,12 @@ function endFlight() {
   for (let i = units.length - 1; i >= 0; i--)
     if (units[i].bandit) units.splice(i, 1);
   $("journeyLabel").hidden = $("returnView").hidden = true;
+  visitZone();
   discover();
   resume();
   burst(p, "#fff1aa");
   beep(950);
-  note("ถึง" + name);
+  note(dual("ถึง", "Arrived at ") + tr(name));
 }
 function mapPage() {
   chart = { x: p.x, y: p.y, span: 26, filter: 0, mark: null };
@@ -245,6 +249,7 @@ function surveyInfo() {
         shop: "ตลาดและร้านสัตว์",
         farm: "แปลงข้าว",
         fish: "ท่าปลา",
+        tunnel: o.type === "tunnel" ? tunnelName(o) : "",
         vista: "ลานชมวิว",
         habitat: "แหล่งอาศัย",
         house: "บ้านพัก",
@@ -296,6 +301,7 @@ const placeColor = {
   portal: "#34f8fd",
   farm: "#ecba57",
   fish: "#6ceafa",
+  tunnel: "#ffbc62",
   camp: "#ffa232",
   vista: "#fbfcad",
   ruin: "#e0b8ff",
@@ -333,9 +339,11 @@ function radar(full = false) {
       m.fillStyle =
         k === "water"
           ? "#256592"
-          : k === "path"
-            ? "#f3ce88"
-            : palettes[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
+          : k === "bridge" || k === "dock"
+            ? "#e18b4b"
+            : k === "path"
+              ? "#f3ce88"
+              : palettes[zone(x, y)][cells[id]?.type === "resource" ? 0 : 1];
       m.fillRect(
         Math.floor((x - x0) * u),
         Math.floor((y - y0) * u),
@@ -403,6 +411,7 @@ function radar(full = false) {
                 vista: 25,
                 camp: 23,
                 fish: 3,
+                tunnel: 37,
                 portal: 37,
                 ruin: 24,
               }[o.type]

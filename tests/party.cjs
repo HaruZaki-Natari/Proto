@@ -63,6 +63,7 @@ function player(hair) {
     "languages",
     "traveler",
     "districts",
+    "borders",
     "venues",
     "happenings",
     "radiance",
@@ -170,6 +171,17 @@ async function wait(fn, what) {
   await wait(
     () => guest("party.friend.pet?.[0]===23&&!party.friend.pet[4]"),
     "parked dragon on guest screen",
+  );
+  guest("Object.assign(p,center(5));dashUntil=0;setRun(true);ax=1;update(.05)");
+  assert.equal(guest("publicHero().runAngle"), 0);
+  await wait(
+    () => host("party.friend.runAngle===0"),
+    "running visible to host",
+  );
+  guest("p.x=80.5;p.y=.5;ensureView();interact()");
+  await wait(
+    () => host("party.friend.y===N-2.5 && p.y<N/2"),
+    "tunnel crossing without dragging host",
   );
   guest("draw();p.gold=300;save();leaveWorld()");
   assert.equal(guest("p.gold"), 300);

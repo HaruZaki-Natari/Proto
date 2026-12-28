@@ -2,37 +2,110 @@
 const permanent = new Set(),
   chunks = new Map();
 let viewStamp = "";
+// The waterline is independent of the streamed tile cache. Leave a dry apron
+// around each ward, including its main roads and all building entrances.
+function naturalWater(x, y) {
+  const dx = (x % 160) - 80,
+    dy = (y % 160) - 80,
+    i = zone(x, y);
+  if (
+    dx * dx + dy * dy <= (radiusFor(i) + 2) ** 2 ||
+    (dx >= -12 && dx < 12 && dy >= -12 && dy < 12)
+  )
+    return false;
+  return (
+    Math.abs(
+      dx +
+        28 +
+        (8 + i) * Math.sin((y + i * 40) / (8 + i)) +
+        Math.sin(y / 5) * 5,
+    ) <
+      1.2 + (i % 4) * 0.55 || lakes(x, y, i)
+  );
+}
+// A whole three-tile cross section shares one surface. Extend the deck by
+// one plank section at either bank, across district and chunk seams too.
+const crossings = new Map();
+function bridgeAt(x, y) {
+  const horizontal = Math.abs((y % 160) - 80) <= 1,
+    across = horizontal ? y : x,
+    along = horizontal ? x : y,
+    mid = Math.floor(across / 160) * 160 + 80,
+    id = (horizontal ? 0 : N * N) + mid * N + along;
+  if (crossings.has(id)) return crossings.get(id);
+  let deck = false;
+  for (let j = Math.max(0, along - 1); j <= Math.min(N - 1, along + 1); j++) {
+    const wet = (k) =>
+      horizontal ? naturalWater(j, mid + k) : naturalWater(mid + k, j);
+    const left = wet(-2),
+      right = wet(2);
+    if ((left && right) || ((left || right) && wet(0))) {
+      deck = true;
+      break;
+    }
+  }
+  crossings.set(id, deck);
+  return deck;
+}
+// Surveyed shoreline berths, in district order. Each replaces a water cell
+// and faces away from town, leaving the old buildable bank untouched.
+const piers = [
+  [-18, 12],
+  [-17, -5],
+  [-15, 5],
+  [25, -5],
+  [23, 10],
+  [-26, 5],
+  [-20, 5],
+  [-15, 21],
+  [-21, -5],
+  [-17, 5],
+  [-14, 7],
+  [-25, -5],
+  [21, -5],
+  [-17, -5],
+  [5, -15],
+  [25, -5],
+  [21, -5],
+  [-5, -17],
+  [-5, -15],
+  [-6, -25],
+  [-21, -5],
+  [-17, -5],
+  [-6, 21],
+  [-10, 26],
+  [-21, -5],
+  [-17, -5],
+  [-20, -5],
+  [-25, -5],
+  [21, -5],
+  [17, 6],
+  [7, 14],
+  [14, 21],
+  [10, -19],
+  [-17, 5],
+  [15, 5],
+  [25, -5],
+];
 function generateCell(x, y, keep = false) {
   const id = y * N + x;
   if (tiles[id]) return tiles[id];
-  let i = zone(x, y),
-    a = (x % 160) - 68,
-    b = (y % 160) - 68,
+  const i = zone(x, y),
+    dx = (x % 160) - 80,
+    dy = (y % 160) - 80,
+    a = dx + 12,
+    b = dy + 12,
     r = rand(x, y),
-    path = a === 12 || b === 12,
-    water =
-      !path &&
-      ((a - 5) ** 2 + (b - 7) ** 2 < 14 + rand(x, y, 2) * 5 ||
-        (a === 1 && b >= 0 && b < 20) ||
-        ((a < 0 || b < 0 || a > 23 || b > 23) &&
-          (Math.abs(
-            a +
-              16 +
-              (8 + i) * Math.sin((y + i * 40) / (8 + i)) +
-              Math.sin(y / 5) * 5,
-          ) <
-            1.2 + (i % 4) * 0.55 ||
-            lakes(x, y, i)))),
-    kind = path ? "path" : water ? "water" : "grass";
-  const dx = a - 12,
-    dy = b - 12;
-  if (
-    Math.hypot(dx, dy) < radiusFor(i) &&
-    Math.abs(dx) > 1 &&
-    Math.abs(dy) > 1 &&
-    (Math.abs(dx) >= 9 || Math.abs(dy) >= 8)
-  )
-    kind = "grass";
+    path = Math.abs(dx) <= 1 || Math.abs(dy) <= 1,
+    [dockX, dockY] = piers[i],
+    landing = Math.abs(dy - dockY) <= 1 && Math.abs(dx - dockX) <= 2;
+  let kind = path
+    ? bridgeAt(x, y)
+      ? "bridge"
+      : "path"
+    : naturalWater(x, y)
+      ? "water"
+      : "grass";
   let obj = (type, sub = 0) =>
     (cells[id] = { x: x + 0.5, y: y + 0.5, type, i, sub, id });
   if (
@@ -54,10 +127,15 @@ function generateCell(x, y, keep = false) {
     obj(["house", "portal", "shop", "ruin"][village(a, b, i)]);
   else if (a === 17 + (i % 4) && b === 16 + Math.floor(i / 4)) obj("obelisk");
   else if (a >= 13 && a <= 15 && b >= 13 && b <= 14) obj("farm");
-  else if (a === 7 && b === 10) obj("fish");
-  else if (a === 19 && b === 6) obj("chest");
+  else if (dx === dockX && dy === dockY) {
+    kind = "dock";
+    obj("fish");
+  } else if (a === 19 && b === 6) obj("chest");
   else if (
     kind === "grass" &&
+    !landing &&
+    !((x < 4 || x >= N - 4) && Math.abs(dy) < 4) &&
+    !((y < 4 || y >= N - 4) && Math.abs(dx) < 4) &&
     (a < 7 || a > 16 || b < 8 || b > 15) &&
     r <
       (Math.hypot(dx, dy) < radiusFor(i)
@@ -74,7 +152,13 @@ function generateCell(x, y, keep = false) {
     if (cells[id]) objects.push(cells[id]);
   }
   tiles[y * N + x] = kind;
-  if (kind === "grass" && Math.hypot(a - 12, b - 12) > radiusFor(i)) {
+  if (
+    kind === "grass" &&
+    !landing &&
+    Math.abs(dy) > 2 &&
+    Math.abs(dx) > 2 &&
+    Math.hypot(dx, dy) > radiusFor(i) + 2
+  ) {
     let field =
       Math.sin(x * 0.135 + i) +
       Math.cos(y * 0.105 + i * 2) +
@@ -122,7 +206,7 @@ function seedWorld() {
       [-2, -6],
       [1, -1],
       [5 + (i % 4), 4 + Math.floor(i / 4)],
-      [-5, -2],
+      piers[i],
       [7, -6],
       [2, -3],
       [3, -3],
@@ -176,6 +260,53 @@ function seedWorld() {
       tiles[id] = "grass";
       objects.push(o);
     }
+  }
+}
+// Keep the old object IDs as save keys for furnished houses and crops.
+// Only the spatial index moves. A pre-existing player lot takes priority.
+const streetSites = [];
+function planStreets() {
+  for (const o of objects) {
+    const a = center(o.i);
+    let dx = o.x - a.x,
+      dy = o.y - a.y;
+    if (o.type === "farm") {
+      dx++;
+      dy += 2;
+    } else if (o.type === "house" && (dx >= -2 || dy >= -1)) {
+      dx = Math.min(-3, dx);
+      dy = Math.min(-2, dy);
+    } else if (o.type === "shop" && (dx !== -3 || dy < 4)) {
+      // Leave two tiles between the market awning and the cave entrance.
+      dx = -3;
+      dy = Math.max(4, dy);
+    } else if (o.type === "ruin" && dx > -5) {
+      dx = -5;
+    } else if (o.type === "venue" && dx === 2) {
+      dx = 3;
+    } else if (o.type === "venue" && o.sub === 5 && dy > 0 && dy < 5) {
+      // A two-storey roof extends three tiles north of its entrance.
+      if (dx === 9) dx = 11;
+      dy = 5;
+    } else continue;
+    const target = Math.floor(a.y + dy) * N + Math.floor(a.x + dx);
+    if (permanent.has(target)) continue;
+    permanent.add(target);
+    tiles[target] = "grass";
+    streetSites.push({ o, target });
+    if (tiles[o.id] === "grass") tiles[o.id] = "yard";
+  }
+}
+function arrangeStreets() {
+  for (const { o, target } of streetSites) {
+    const x = target % N,
+      y = Math.floor(target / N);
+    const keep = p.build[target] || plotAt(x, y);
+    const id = keep ? o.id : target;
+    delete cells[keep ? target : o.id];
+    cells[id] = o;
+    o.x = (id % N) + 0.5;
+    o.y = Math.floor(id / N) + 0.5;
   }
 }
 function ensureView() {
@@ -237,15 +368,19 @@ function followPet(dt) {
     return;
   }
   if (!follower || dist(follower, p) > 18)
-    follower = { x: p.x - 1.3 * face, y: p.y + 0.6, left: false };
+    follower = {
+      x: clamp(p.x - 1.3 * face, 0.4, N - 0.4),
+      y: clamp(p.y + 0.6, 0.4, N - 0.4),
+      left: false,
+    };
   let f = follower,
     k = pet.kind,
     d = dist(f, p),
     idle = !walking && d < 2.5,
     goal = idle
       ? {
-          x: p.x + Math.cos(t * 0.43 + k) * 1.65,
-          y: p.y + Math.sin(t * 0.55 + k) * 1.3,
+          x: clamp(p.x + Math.cos(t * 0.43 + k) * 1.65, 0.4, N - 0.4),
+          y: clamp(p.y + Math.sin(t * 0.55 + k) * 1.3, 0.4, N - 0.4),
         }
       : p;
   if (d > 2.3 + (k % 4) * 0.15) f.run = true;
@@ -336,6 +471,7 @@ function placeTitle(o) {
     );
   if (o.type === "citizen")
     return o.guard ? "ยาม · " + p.fine : names[(o.i + o.j + 1) % 36];
+  if (o.type === "tunnel") return tunnelName(o);
   if (o.type === "road") return sceneName(o.kind);
   return "";
 }
@@ -496,7 +632,7 @@ function approachLane(o) {
   if (Math.abs(d) < 2 || Math.abs(h) < 2) return;
   for (let j of [-1, 1]) {
     let u = a + j * 45;
-    if (Math.abs(d + j * 1.4) < 0.6) continue;
+    if (Math.abs(d + j * 1.4) < 1.5) continue;
     let k = (o.id + o.i + j + 4) % 4;
     prop([25, 8, 9, 14][k], u, b - 1, 0.82);
     if (quality && k === 3 && (p.time >= 18 || p.time < 6))

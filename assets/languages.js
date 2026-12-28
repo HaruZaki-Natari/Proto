@@ -56,6 +56,7 @@ function staticLanguage() {
       "questBtn",
       "bagBtn",
       "rollBtn",
+      "runBtn",
       "editor",
       "skip",
       "splash",

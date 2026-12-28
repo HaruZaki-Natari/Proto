@@ -77,12 +77,20 @@ function figure(
   const [sx, sy] = proportions(o);
   const mounted = !room && !seated && (o === p ? p.riding : o.ride >= 0);
   const working = o === p ? gathering : o.work;
+  const sprint =
+    walk &&
+    !mounted &&
+    !seated &&
+    !room &&
+    (o === p ? runAngle : o.runAngle) != null;
   let pose =
     (north ? 3 : 0) +
     (walk && !seated && !mounted
       ? [0, 1, 0, 2][
-          Math.floor((t + (o.beat || 0)) * (dashing ? 16 : o.local ? 4.5 : 9)) %
-            4
+          Math.floor(
+            (t + (o.beat || 0)) *
+              (dashing ? 16 : sprint ? 14 : o.local ? 4.5 : 9),
+          ) % 4
         ]
       : 0);
   c.save();
@@ -94,6 +102,7 @@ function figure(
     c.scale(1, 1 - bend * (working.job >= 2 ? 0.23 : 0.05));
   } else if (dashing) c.rotate(0.34);
   else if (attackPose > 0) c.rotate(0.14 * Math.sin(attackPose * 14));
+  else if (sprint && !north) c.rotate(0.12);
   const phase = (o.beat || 0) + (o.hair || 0) * 0.71,
     idle =
       !o.mannequin &&
@@ -518,6 +527,9 @@ function beltLayout() {
   const side = tall ? 0 : Math.min(148, Math.max(102, h * 0.4)),
     size = Math.min(
       Math.floor((w - 2 * side - 12) / cols),
+      tall
+        ? Math.max(24, Math.floor((h - Math.min(100, w * 0.24) - 210) / rows))
+        : Infinity,
       Math.round(46 * (v.scale || 1)),
     ),
     len = size * cols,

@@ -138,7 +138,7 @@ function connectParty(host) {
     last: 0,
   });
   partyPage();
-  let target = "af008-" + code;
+  let target = "af009-" + code;
   try {
     let peer = (a.peer = new window.Peer(
       host
@@ -213,6 +213,7 @@ function publicHero() {
     x: p.x,
     y: p.y,
     walk: walking,
+    runAngle,
     face,
     coat: p.pets[p.buddy]?.coat || 0,
     power: fieldSkill(),
@@ -279,6 +280,7 @@ function safeHero(v) {
     outfit: idx(v.outfit, outfits.length - 1),
     face: v.face === -1 ? -1 : 1,
     walk: !!v.walk,
+    runAngle: v.walk && Number.isFinite(v.runAngle) ? v.runAngle : null,
     arc: bounded(v.arc, 0.23),
     wave: bounded(v.wave, 0.46),
     heading: Number.isFinite(v.heading) ? v.heading : 0,
@@ -676,6 +678,8 @@ function friendArt(a, x, y) {
     );
     y -= mountLift(a.ride);
   }
+  if (!room && a.ride < 0 && !a.dash)
+    runFX(x, y, a.runAngle, tiles[Math.floor(a.y) * N + Math.floor(a.x)]);
   figure(a, x, y, a.walk, a.face, a.north, a.seat, a.arc, a.dash);
   if (a.dash)
     for (let j = 1; j <= 3; j++) {

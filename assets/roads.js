@@ -136,3 +136,172 @@ function secretBuy(i) {
   resume();
   note("ร้านหายไปกับหมอก");
 }
+
+// Street cross sections use the same outer edge for artwork and movement.
+const eastWest = (x, y) => Math.abs((y % 160) - 80) <= 1;
+function slideAtRail(from, next, side) {
+  if ((next - from) * side <= 0) return next;
+  const edge = Math.floor(from) + 0.5 + side * 0.23;
+  return (
+    from +
+    side * Math.max(0, Math.min((next - from) * side, (edge - from) * side))
+  );
+}
+function railSide(x, y) {
+  const k = tiles[y * N + x];
+  if (k !== "path" && k !== "bridge") return 0;
+  const horizontal = eastWest(x, y),
+    lane = ((horizontal ? y : x) % 160) - 80;
+  if (!lane) return 0;
+  return k === "bridge" ||
+    tiles[y * N + x + lane * (horizontal ? N : 1)] === "water"
+    ? lane
+    : 0;
+}
+function travelStep(dx, dy) {
+  // Even a mounted dodge at the slowest frame rate must visit every rail.
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 4);
+  for (let j = 0; j < steps; j++) {
+    const x = Math.floor(p.x),
+      y = Math.floor(p.y),
+      side = railSide(x, y);
+    let nx = clamp(p.x + dx / steps, 0.4, N - 0.4),
+      ny = clamp(p.y + dy / steps, 0.4, N - 0.4);
+    if (side) {
+      if (eastWest(x, y)) ny = slideAtRail(p.y, ny, side);
+      else nx = slideAtRail(p.x, nx, side);
+    }
+    // At the end of a rail a diagonal step can otherwise cut straight from
+    // the unguarded approach into the first water tile beside the bridge.
+    if (
+      tiles[y * N + x] === "path" &&
+      tiles[Math.floor(ny) * N + Math.floor(nx)] === "water"
+    ) {
+      if (eastWest(x, y)) ny = p.y;
+      else nx = p.x;
+    }
+    p.x = nx;
+    p.y = ny;
+  }
+}
+
+// Draw along the direction of travel, transposing the deck for north/south.
+// The upright posts and lanterns are painted after all neighboring terrain.
+const roadPosts = [];
+function drawRoad(x, y, a, b, i, deck) {
+  const horizontal = eastWest(x, y),
+    along = horizontal ? x : y,
+    lane = ((horizontal ? y : x) % 160) - 80,
+    junction = Math.abs((along % 160) - 80) <= 1,
+    side = railSide(x, y),
+    stone = i >= 16 || junction;
+  c.save();
+  c.translate(a, b);
+  if (!horizontal) c.transform(0, 1, 1, 0, 0, 0);
+  if (deck) {
+    box(0, 0, 32, 32, "#553641");
+    for (let j = 0; j < 4; j++) {
+      const u = j * 8,
+        r = rand(along, j, i),
+        v = (13 * along + 7 * j) % 21;
+      box(u, 0, 7, 32, r < 0.27 ? "#aa6343" : r < 0.72 ? "#bc784d" : "#c88956");
+      box(u, 0, 1, 32, "#f2b672");
+      box(u + 6, 0, 1, 32, "#8b4f3b");
+      if (quality) {
+        box(u + 2, v, 1, 9, "#763d3848");
+        box(u + 4, 21 - v, 1, 7, "#ffd8876b");
+        if (r > 0.7) box(u + 2, v + 5, 3, 2, "#8b4f3b");
+      }
+      if (lane) {
+        const bolt = lane < 0 ? 9 : 21;
+        box(u + 3, bolt, 2, 2, ink);
+        box(u + 3, bolt, 1, 1, "#fff1b6");
+      }
+    }
+    if (lane) box(0, lane < 0 ? 0 : 25, 32, 7, "#4e2e4077");
+    if (quality && p.weather === 1) {
+      const shine = Math.round(3 * Math.sin(t * 2 + along));
+      box(8 + shine, 6, 2, 12, "#cceeff52");
+      box(12 + shine, 13, 1, 9, "#d4f8ff70");
+    }
+  } else if (stone) {
+    const cold = i % 3 === 1;
+    box(0, 0, 32, 32, cold ? "#6d7986" : "#a47b62");
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 2; k++) {
+        const u = k * 16,
+          v = j * 8,
+          light = rand(x, y, j * 2 + k) > 0.5;
+        box(
+          u,
+          v,
+          15,
+          7,
+          cold
+            ? light
+              ? "#b9bdba"
+              : "#a9b2b5"
+            : light
+              ? "#dfbb89"
+              : "#d6aa7a",
+        );
+        box(u, v, 15, 1, "#fff2c975");
+      }
+  } else {
+    box(0, 0, 32, 32, "#d9a86b");
+    if (lane) {
+      box(0, lane < 0 ? 0 : 22, 32, 10, "#bf885052");
+      box(0, lane < 0 ? 25 : 5, 32, 2, "#aa623333");
+    }
+    for (let j = 0; j < [5, 9, 13][quality]; j++) {
+      const u = rand(x, y, j) * 29,
+        v = rand(y, x, j + 8) * 30;
+      box(u, v, (j % 3) + 1, 1 + (j % 2), j % 2 ? "#c89158" : "#efc27c");
+    }
+  }
+  if (!deck && !junction && lane) {
+    const top = lane < 0 ? 0 : 28;
+    box(0, top, 32, 4, stone ? "#775857" : "#aa764d");
+    for (let j = 0; j < 4; j++)
+      box(j * 8, top + 1, 7, 2, stone ? "#edce97" : "#ffcf83");
+  }
+  if (side) {
+    const v = side < 0 ? 0 : 26;
+    box(0, v, 32, 6, ink);
+    box(0, v + 1, 32, 4, "#794439");
+    box(0, v + 1, 32, 2, "#e59b54");
+    const id = y * N + x,
+      stride = horizontal ? 1 : N;
+    const end =
+      !along ||
+      along === N - 1 ||
+      tiles[id - stride] !== "bridge" ||
+      tiles[id + stride] !== "bridge";
+    roadPosts.push([
+      a + (horizontal ? 16 : v + 3),
+      b + (horizontal ? v + 3 : 16),
+      deck && (end || along % 4 === 0),
+    ]);
+  }
+  c.restore();
+}
+function drawRoadPosts() {
+  for (const [x, y, lamp] of roadPosts) {
+    oval(x + 2, y + 2, 6, 3, "#19294460");
+    box(x - 4, y - 8, 8, 12, ink);
+    box(x - 3, y - 7, 6, 9, "#9b5742");
+    box(x - 2, y - 7, 2, 9, "#da8b4d");
+    box(x - 4, y - 8, 8, 3, "#ffcb75");
+    if (!lamp) continue;
+    const lit = p.time >= 17 || p.time < 7 || p.weather === 1;
+    box(x - 2, y - 17, 4, 9, ink);
+    box(x - 5, y - 24, 10, 13, ink);
+    box(x - 4, y - 22, 8, 9, lit ? "#ff9b48" : "#c77444");
+    box(x - 2, y - 22, 4, 8, lit ? "#fff7aa" : "#f6c673");
+    box(x - 6, y - 25, 12, 3, ink);
+    box(x - 4, y - 27, 8, 2, "#326567");
+    box(x - 1, y - 29, 2, 2, "#ffc462");
+    if (lit && quality)
+      glow(x, y - 18, 27 + Math.sin(4 * t + x) * 1.5, "#ffc34d99");
+  }
+}

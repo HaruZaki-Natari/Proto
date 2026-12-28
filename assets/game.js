@@ -122,6 +122,7 @@ const objects = [],
   tiles = {};
 function populate() {
   if (objects.length) {
+    arrangeStreets();
     for (let i = units.length - 1; i >= 0; i--)
       if (units[i].bandit) units.splice(i, 1);
     for (let e of units)
@@ -138,6 +139,9 @@ function populate() {
     return;
   }
   seedWorld();
+  seedTunnels();
+  planStreets();
+  arrangeStreets();
   for (let a of camps) {
     for (let j = 1; j <= 3; j++) {
       let x = a.x + Math.round(rand(a.id, j) * 16) - 8,
@@ -325,6 +329,7 @@ function resume() {
 }
 function start(n, h, j) {
   resetJourney();
+  setRun(false);
   room = guard = null;
   p = h === undefined ? load(n) : fresh(n, h, j);
   if (h !== undefined) {
@@ -662,6 +667,18 @@ function help() {
         "Hold gold or E to gather. Release or move to cancel. Recipes in Bag → Tools.",
       ) +
       "</p>" +
+      "<p>" +
+      dual(
+        "แตะวิ่งหรือกด F เพื่อเปิด–ปิดวิ่งกลางแจ้งเมื่อเดินเท้า • Shift ใช้หลบ • ท่าตกปลาอยู่ริมแหล่งน้ำนอกเมือง",
+        "Tap Run or press F to toggle running outdoors on foot. Shift dodges. Fishing piers are on the water outside town.",
+      ) +
+      "</p>" +
+      "<p>" +
+      dual(
+        "เดินไปสุดถนนแล้วแตะสำรวจที่อุโมงค์เพื่อข้ามไปอีกฝั่งของโลกได้ทันที แม้ยังไม่เคยไป",
+        "At the end of a road, tap Explore at the tunnel to cross to the opposite edge, even before discovering it.",
+      ) +
+      "</p>" +
       "<p>ลากจอยเพื่อเดิน แตะปุ่มสีทองใกล้สิ่งของ ลากปุ่มโจมตีขวาเพื่อเล็งและปล่อยเพื่อโจมตี หลบเมื่อเห็นวงแดง เวทใช้ 20 MP และฟื้นเอง</p><p>เดินเข้ากลางหมู่บ้านเพื่อปลดวาร์ป • คราฟต์ปืนกล่อมฝันในเมนูตัวละคร → เพื่อนสัตว์ • ชวนเพื่อนผ่านเมนูระบบ หากพ่ายแพ้จะกลับทางแยกและเสียไม่เกิน 8 เหรียญ</p><p>คีย์บอร์ด WASD / ลูกศร • E สำรวจ • Space ฟัน • Q เวท • Shift หลบ • I กระเป๋า • M แผนที่ • Esc ปิด</p><small>เซฟอัตโนมัติทุก 10 วินาทีและเมื่อปิดเมนู</small>",
   );
 }
@@ -778,6 +795,7 @@ function catchFish() {
 }
 const labels = {
   road: "สำรวจ",
+  tunnel: "สำรวจ",
   citizen: "คุย",
   venue: "เข้า",
   vista: "นั่ง",
@@ -860,6 +878,8 @@ function interact() {
       return enterSite(o);
     case "citizen":
       return citizenAction(o);
+    case "tunnel":
+      return crossTunnel(o);
     case "road":
       return participate();
     case "bench":
@@ -987,10 +1007,53 @@ function strike(r, damage, origin = p, angle = null) {
 function spell() {
   castMagic();
 }
+// Toggled per session. The travel mode never stacks with a mount or a dodge.
+let runEnabled = false,
+  runAngle = null;
+function setRun(on) {
+  runEnabled = on;
+  if (!on) runAngle = null;
+  $("runBtn").setAttribute?.("aria-pressed", String(on));
+}
+function toggleRun() {
+  if (!paused && !editing) setRun(!runEnabled);
+}
+function runFX(x, y, angle, ground) {
+  if (angle == null) return;
+  const wet = p.weather === 1,
+    wood = ground === "bridge" || ground === "dock",
+    dust = wet
+      ? "#a2e6f7"
+      : wood
+        ? "#ffe6a7"
+        : ground === "grass"
+          ? "#deed85"
+          : "#ffdfae";
+  c.save();
+  c.translate(x, y - 1);
+  c.rotate(angle);
+  for (let j = 0; j < [3, 6, 9][quality]; j++) {
+    const phase = (t * 2.9 + j * 0.37) % 1,
+      side = j % 2 ? -1 : 1,
+      u = -5 - phase * (24 + 6 * (j % 3)),
+      v = side * (4 + phase * (4 + (j % 5))),
+      size = Math.ceil((1 - phase) * 3);
+    c.globalAlpha = (1 - phase) * 0.86;
+    box(u, v, size + 1, size, dust);
+    if (quality && j < 3) {
+      c.globalAlpha = Math.sin(phase * Math.PI) * 0.7;
+      box(u - 10, v * 1.45, 8 + size * 2, 1, "#fffae1");
+      box(u - 15, v * 1.45 + side * 2, 3, 1, "#76edd9");
+    }
+  }
+  c.restore();
+}
 function dash() {
   evade();
 }
 function resetInput() {
+  runAngle = null;
+  walking = false;
   cancelWork();
   fieldPointer = null;
   closeOrders();
@@ -1022,6 +1085,14 @@ function takeHit(e) {
   respawn();
   note("ฟื้นที่ทางแยก • เสียเหรียญสูงสุด 8");
   return true;
+}
+function visitZone() {
+  if (!p.vis.includes(z())) {
+    p.vis.push(z());
+    xp(22);
+    note("ค้นพบ " + zones[z()]);
+    save();
+  }
 }
 function update(dt) {
   if (hitNumbers.length)
@@ -1069,17 +1140,12 @@ function update(dt) {
   if (walking && !room?.sitting)
     facingNorth = dy < -0.2 && Math.abs(dy) > Math.abs(dx);
   if (!walking && t < dashUntil) dx = face;
-  let speed =
-    (((t < dashUntil
-      ? 13
-      : !room && tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water"
-        ? 1.8
-        : tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "path" && !room
-          ? 7
-          : 4 + learn(25)) *
-      dt) /
-      Math.max(l, 1)) *
-    (room ? 1 : rideSpeed());
+  const water =
+      !room && tiles[Math.floor(p.y) * N + Math.floor(p.x)] === "water",
+    sprint = runEnabled && !room && !p.riding && !water && t >= dashUntil,
+    pace = t < dashUntil ? 13 : water ? 1.8 : (sprint ? 7 : 4) + learn(25),
+    speed = (pace * dt * (room ? 1 : rideSpeed())) / Math.max(l, 1);
+  runAngle = null;
   if (room) {
     dining();
     if (room.sitting) {
@@ -1088,16 +1154,15 @@ function update(dt) {
     }
     walkRoom(dx * speed, dy * speed);
   } else {
-    p.x = clamp(p.x + dx * speed, 0.4, N - 0.4);
-    p.y = clamp(p.y + dy * speed, 0.4, N - 0.4);
-    if (!p.vis.includes(z())) {
-      p.vis.push(z());
-      xp(22);
-      note("ค้นพบ " + zones[z()]);
-      save();
-    }
+    const prevX = p.x,
+      prevY = p.y;
+    travelStep(dx * speed, dy * speed);
+    const traveled = Math.hypot(p.x - prevX, p.y - prevY);
+    if (traveled < 0.00001) walking = false;
+    if (sprint && walking) runAngle = Math.atan2(p.y - prevY, p.x - prevX);
+    visitZone();
     discover();
-    roadEvents(dt, speed * l, dx, dy);
+    roadEvents(dt, traveled, p.x - prevX, p.y - prevY);
     if (paused) return;
     if (held || keys.Space) attack();
     if (sharedArea() && blink <= 0 && !insideWard(p))
@@ -1167,6 +1232,7 @@ function update(dt) {
   radar();
   let o = room ? null : nearest();
   let action = o ? labels[o.type] : "สำรวจ";
+  if (o?.type === "tunnel") action = dual("สำรวจ", "Explore");
   if (!room && sleeper()) action = "รับเลี้ยง";
   if (room) action = room.sitting ? "ลุกขึ้น" : roomTarget()?.type || "สำรวจ";
   let job = fieldJob(o);
@@ -1190,7 +1256,7 @@ function update(dt) {
         ? roomHint()
         : direction());
   if (job >= 0) hint = jobHint(o, job);
-  if (!room) hint = fieldHint(hint);
+  if (!room && o?.type !== "tunnel") hint = fieldHint(hint);
 
   if (party.accepted && party.friend && !guestMode() && !p.pin) {
     const apart = dist(p, party.friend);
@@ -1269,6 +1335,7 @@ function controls() {
     if (/^Digit[0-9]$/.test(e.code)) quick((+e.code.slice(-1) + 9) % 10);
     keys[e.code] = true;
     ({
+      KeyF: toggleRun,
       KeyE: interact,
       KeyQ: spell,
       KeyM: mapPage,
@@ -1334,10 +1401,12 @@ function tile(x, y) {
     pal = palettes[i],
     k = tiles[y * N + x],
     r = rand(x, y),
-    water = k === "water",
-    road = k === "path";
-  box(a, b, T, T, water ? "#318597" : road ? "#d9a86b" : pal[1]);
+    water = k === "water" || k === "dock";
+  if (k === "path" || k === "bridge")
+    return drawRoad(x, y, a, b, i, k === "bridge");
+  box(a, b, T, T, pal[1]);
   if (water) {
+    if (x === 0 || x === N - 1 || y === 0 || y === N - 1) return seaTile(x, y);
     box(a, b, T, T, "#246889");
     if (quality === 2) {
       let v = clamp((Math.abs(p.time - 12) - 3) / 3, 0, 1);
@@ -1370,7 +1439,14 @@ function tile(x, y) {
       [-1, 0],
       [0, -1],
     ])
-      if (tiles[(y + v) * N + x + u] !== "water") {
+      if (tiles[(y + v) * N + x + u] === "bridge") {
+        const m = a + (u === 1 ? 24 : 0),
+          n = b + (v === 1 ? 24 : 0);
+        box(m, n, u ? 8 : 32, v ? 8 : 32, "#12294b77");
+      } else if (
+        tiles[(y + v) * N + x + u] !== "water" &&
+        tiles[(y + v) * N + x + u] !== "dock"
+      ) {
         let m = a + (u === 1 ? 29 : 0),
           n = b + (v === 1 ? 29 : 0);
         box(m, n, u ? 3 : 32, v ? 3 : 32, "#92e1cc");
@@ -1381,44 +1457,16 @@ function tile(x, y) {
     }
     return;
   }
-  if (road) {
-    if (i >= 16) {
-      for (let j = 0; j < 4; j++)
-        for (let k = 0; k < 2; k++) {
-          let left = a + 16 * k,
-            top = b + j * 8;
-          box(left, top, 16, 8, pal[0]);
-          box(left + 1, top + 1, 15, 7, pal[2]);
-          box(left + 1, top + 2, 15, 6, pal[1]);
-          box(left + 1, top + 2, 15, 6, "#fff0cb60");
-        }
-      return;
-    }
-    if (x % 160 !== 80) {
-      box(a, b, 32, 3, "#b78459");
-      box(a, b + 29, 32, 3, "#f1c479");
-    }
-    if (y % 160 !== 80) {
-      box(a, b, 3, 32, "#b78459");
-      box(a + 29, b, 3, 32, "#f1c479");
-    }
-  }
   for (let j = 0; j < [6, 13, 17][quality]; j++) {
     let u = a + Math.floor(rand(x, y, j) * 29),
       v = b + Math.floor(rand(y, x, j + 8) * 30);
-    box(
-      u,
-      v,
-      (j % 4) + 1,
-      1 + (j % 2),
-      road ? (j % 2 ? "#c68e59" : "#efc27c") : pal[j % 2 ? 0 : 2],
-    );
-    if (!road && j % 4 === 0) {
+    box(u, v, (j % 4) + 1, 1 + (j % 2), pal[j % 2 ? 0 : 2]);
+    if (j % 4 === 0) {
       box(u + 1, v - 2, 1, 2, pal[0]);
       box(u - 1, v - 1, 1, 1, pal[0]);
     }
   }
-  if (!road && r > 0.69)
+  if (r > 0.69)
     for (let j = 0; j < 3; j++) {
       let u = a + 7 + j * 6,
         v = b + 11 + Math.floor(rand(y, x, j) * 11);
@@ -1491,6 +1539,7 @@ function house(x, y, i) {
   box(x - 11, y, 22, 3, "#ac7453");
 }
 function renderObject(o) {
+  if (o.type === "tunnel") return;
   let x = X(o.x),
     y = Y(o.y),
     i = o.i;
@@ -1582,15 +1631,42 @@ function renderObject(o) {
     case "shop":
       marketSprite(x, y, i);
       break;
-    case "fish":
-      for (let j = 0; j < 6; j++) {
-        box(x - 20, y - 12 + j * 4, 35, 4, "#643d39");
-        box(x - 20, y - 12 + j * 4, 34, 3, "#b7794b");
+    case "fish": {
+      const dir = Math.sign(piers[i][0]);
+      c.save();
+      c.translate(x, y);
+      c.scale(dir, 1);
+      oval(5, 4, 25, 12, "#102e4966");
+      for (let j = 0; j < 7; j++) {
+        const u = j * 6 - 20;
+        box(u, -13, 6, 27, ink);
+        box(u, -12, 5, 25, j % 2 ? "#ac6746" : "#cc8451");
+        box(u, -12, 1, 25, "#fcd481");
+        box(u + 2, j - 9, 1, 8, "#874839");
       }
-      box(x + 9, y - 23, 3, 22, ink);
-      box(x - 4, y - 24, 19, 11, "#70413b");
-      oval(x + 4, y - 19, 5, 3, "#84dfe9");
+      for (const u of [-17, 18])
+        for (const v of [-10, 10]) {
+          box(u - 2, v - 6, 5, 9, ink);
+          box(u - 1, v - 5, 3, 7, "#ac6246");
+          box(u - 2, v - 6, 5, 2, "#ffd382");
+        }
+      box(12, -32, 3, 24, ink);
+      box(3, -32, 21, 14, ink);
+      box(4, -31, 19, 12, "#834932");
+      oval(15, -25, 5, 3, "#84dfe9");
+      box(9, -28, 3, 6, "#84dfe9");
+      box(16, -26, 1, 1, ink);
+      if (quality) {
+        const phase = (t * 0.6 + i) % 1;
+        c.strokeStyle = "rgba(176,246,245," + (1 - phase) + ")";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.ellipse(33, 5, 3 + phase * 9, 1 + phase * 4, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.restore();
       break;
+    }
     case "farm":
       box(x - 15, y - 15, 30, 30, "#8b5139");
       for (let j = -1; j <= 1; j++) {
@@ -1669,6 +1745,7 @@ function draw() {
   cx = Math.round(p.x * T - W / 2);
   cy = Math.round(p.y * T - H / 2 - elevation(p.x, p.y));
   box(0, 0, W, H, "#194862");
+  roadPosts.length = 0;
   for (
     let y = Math.max(0, Math.floor(cy / T));
     y < Math.min(N, (cy + H + 24) / T);
@@ -1680,6 +1757,8 @@ function draw() {
       x++
     )
       terrain(x, y);
+  drawCoast();
+  drawRoadPosts();
   plotsDraw();
   wardArt();
   if (encounter && !scenery)
@@ -1730,11 +1809,17 @@ function draw() {
     y = Y(vista.y) - elevation(vista.x, vista.y) - 6;
   } else y -= companion(x, y);
   if (!p.riding) oval(x, y, 11, 4, "#16214369");
+  if (!vista)
+    runFX(x, y, runAngle, tiles[Math.floor(p.y) * N + Math.floor(p.x)]);
   if (vista || blink <= 0 || Math.floor(t * 18) % 2 || t < dashUntil)
     person(
       x,
       y +
-        (walking ? Math.round(Math.sin(t * 14) * 1.6) : 0) -
+        (walking
+          ? runAngle != null
+            ? -Math.round(Math.abs(Math.sin(t * 12)) * 3)
+            : Math.round(Math.sin(t * 14) * 1.6)
+          : 0) -
         (t < dashUntil ? 4 : 0),
       p.hair,
       "#df3e3a",

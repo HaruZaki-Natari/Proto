@@ -43,10 +43,42 @@ function bag() {
   id("bagBtn").click();
 }
 id("splash").click();
+// Android reports the physical cutout on the other side after a half-turn.
+// HUD insets must change without narrowing the title or world canvas.
+win.devicePixelRatio = 3;
+for (const [w, h] of [
+  [1024, 768],
+  [640, 360],
+  [780, 360],
+  [800, 360],
+  [840, 360],
+]) {
+  win.innerWidth = w;
+  win.innerHeight = h;
+  win.onresize();
+  const surface = id("world");
+  const size = [surface.width, surface.height];
+  assert.ok(Math.abs(surface.width / surface.height - w / h) < 0.01);
+  for (const left of [true, false]) {
+    win.setSafeArea(left ? 100 : 0, 0, left ? 0 : 100, 48);
+    const edge = (k) =>
+      d.documentElement.style.getPropertyValue("--device-" + k);
+    assert.deepEqual(
+      [edge("l"), edge("r"), edge("b")],
+      left ? ["34px", "0px", "16px"] : ["0px", "34px", "16px"],
+    );
+    assert.deepEqual([surface.width, surface.height], size);
+  }
+}
+win.setSafeArea(0, 0, 0, 0);
+console.log(
+  "DOM PASS landscape viewport ratios from 4:3 to 21:9 and both cutout orientations",
+);
 assert.equal(d.documentElement.lang, "en");
 assert.match(id("panel").textContent, /Begin journey/);
 click("English");
 click("ไทย");
+assert.equal(id("runBtn").textContent.trim(), "วิ่ง");
 click("เลือกเซฟ");
 click("4 – 6");
 assert.ok(buttons().some((b) => b.textContent.includes("ช่อง 6")));
@@ -67,6 +99,12 @@ click("พรสวรรค์");
 click("นักดาบ");
 click("เริ่มการเดินทาง");
 assert.equal(id("reel").hidden, false);
+win.onresize();
+assert.ok(
+  Math.abs(
+    id("reel").width / id("reel").height - win.innerWidth / win.innerHeight,
+  ) < 0.01,
+);
 id("skip").click();
 assert.equal(id("shade").hidden, true);
 win.frame(20);
@@ -309,4 +347,25 @@ assert.deepEqual(errors, []);
 console.log(
   "DOM PASS touch and keyboard hold, release, cancellation, tools and mounted commands",
 );
+win.eval("closeOrders();Object.assign(p,center(5));resetInput();update(.02)");
+assert.equal(id("runBtn").textContent.trim(), "Run");
+id("runBtn").click();
+assert.equal(id("runBtn").getAttribute("aria-pressed"), "true");
+win.onkeydown({ code: "KeyD" });
+win.eval("update(.05)");
+assert.equal(win.eval("runAngle"), 0);
+win.onkeyup({ code: "KeyD" });
+win.onkeydown({ code: "KeyF" });
+assert.equal(id("runBtn").getAttribute("aria-pressed"), "false");
+win.eval("p.x=80.5;p.y=.5;update(.03)");
+assert.equal(id("context").textContent, "Explore");
+assert.match(id("hint").textContent, /Tunnel → /);
+assert.doesNotMatch(id("hint").textContent, /[ก-๛]/);
+press("pointerdown");
+press("pointerup");
+press("click");
+assert.equal(win.eval("p.y"), 957.5);
+assert.equal(JSON.parse(win.localStorage.getItem("aetherfall.0013")).y, 957.5);
+assert.deepEqual(errors, []);
+console.log("DOM PASS bilingual run toggle and one-tap tunnel arrival");
 dom.window.close();

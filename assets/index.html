@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
-  /><title>Aetherfall • 0.0.8</title
+  /><title>Aetherfall • 0.0.9</title
   ><style>
     * {
       box-sizing: border-box;
@@ -213,6 +213,7 @@
     <div id="boss" hidden></div><div class="tag" id="top"></div>
 <button class="move" id="radar" aria-label="แผนที่" onclick="mapPage()"><canvas width="99" height="99" id="mini"></canvas></button>
 <button class="move" id="questBtn" onclick="journal()">เควส</button><button class="move" id="bagBtn" onclick="menu()">กระเป๋า</button>
+<button class="move" id="runBtn" aria-pressed="false" onclick="toggleRun()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M14 1h5v5h-5zM8 7h8v2h2v2h5v2h-7v-2h-2v4h3v2h2v6h-3v-5h-4v-2h-2v3H8v2H3v-3h4v-3h2v-4h2V9H8v2H6v2H3v-3h3V8h2zM1 4h9v1H1zM0 14h6v1H0z"/></svg>วิ่ง</button>
 <div class="move" id="stick"><div id="knob"></div></div>
 <button class="move" id="magicBtn" onclick="spell()"><span id="spellName">เวท</span></button><button class="move" id="rollBtn" onclick="dash()">หลบ</button><button class="move" id="use"><span id="context">สำรวจ</span></button><button class="move" id="hit"><span id="attackName">หมัด</span><i id="reticle" hidden></i></button>
 <button class="move" id="orderBtn" onclick="ordersToggle()"><span id="orderName"></span></button><div id="orders" hidden></div><div id="belt"></div><div id="editor" hidden><small>ลากปุ่ม • แตะเลือกขนาด</small><br><button onclick="scaleBtn(-1)">−</button><button onclick="scaleBtn(1)">＋</button><button onclick="chooseLayout(1)">ถนัดซ้าย</button><button onclick="chooseLayout(2)">เล็ก</button><button onclick="defaults()">คืนค่า</button><button class="gold" onclick="endEdit()">เสร็จ</button></div>
@@ -220,5 +221,5 @@
   </div>
   <div id="shade"><section id="panel"></section></div>
   <div id="toast" class="tag" hidden></div>
-  <canvas id="reel" hidden></canvas><div id="subtitle" hidden><b id="speaker"></b><span id="dialogue"></span></div><button hidden id="skip" onclick="stopFilm()">ข้าม ▸</button><div id="journeyLabel" hidden></div><button id="returnView" hidden onclick="voyage?endFlight():endView()">ลุกขึ้น</button><button id="splash" hidden onclick="this.hidden=true"><i>✦</i><strong>AETHERFALL</strong><small>รถด่วนข้ามโลก　·　23:47</small></button><script src="peerjs.min.js"></script><script src="mobile.js"></script><script src="frontier.js"></script><script src="opening.js"></script><script src="isles.js"></script><script src="studio.js"></script><script src="atlas.js"></script><script src="roads.js"></script><script src="wild.js"></script><script src="station.js"></script><script src="party.js"></script><script src="english.js"></script><script src="languages.js"></script><script src="traveler.js"></script><script src="districts.js"></script><script src="venues.js"></script><script src="happenings.js"></script><script src="radiance.js"></script><script src="field.js"></script><script src="ranch.js"></script><script src="game.js"></script>
+  <canvas id="reel" hidden></canvas><div id="subtitle" hidden><b id="speaker"></b><span id="dialogue"></span></div><button hidden id="skip" onclick="stopFilm()">ข้าม ▸</button><div id="journeyLabel" hidden></div><button id="returnView" hidden onclick="voyage?endFlight():endView()">ลุกขึ้น</button><button id="splash" hidden onclick="this.hidden=true"><i>✦</i><strong>AETHERFALL</strong><small>รถด่วนข้ามโลก　·　23:47</small></button><script src="peerjs.min.js"></script><script src="mobile.js"></script><script src="frontier.js"></script><script src="opening.js"></script><script src="isles.js"></script><script src="studio.js"></script><script src="atlas.js"></script><script src="roads.js"></script><script src="wild.js"></script><script src="station.js"></script><script src="party.js"></script><script src="english.js"></script><script src="languages.js"></script><script src="traveler.js"></script><script src="districts.js"></script><script src="borders.js"></script><script src="venues.js"></script><script src="happenings.js"></script><script src="radiance.js"></script><script src="field.js"></script><script src="ranch.js"></script><script src="game.js"></script>
 </html>

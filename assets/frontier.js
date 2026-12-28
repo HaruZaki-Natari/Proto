@@ -1087,7 +1087,7 @@ function chooseLayout(v) {
   let w = $("hud").clientWidth,
     h = $("hud").clientHeight;
   if (v === 1)
-    for (let id of pads.slice(0, 5)) {
+    for (let id of [...pads.slice(0, 5), "runBtn"]) {
       let e = $(id);
       positions[id] = {
         x: 1 - e.offsetLeft / (w - e.offsetWidth),

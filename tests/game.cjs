@@ -38,6 +38,7 @@ for (const f of [
   "languages",
   "traveler",
   "districts",
+  "borders",
   "venues",
   "happenings",
   "radiance",
@@ -195,6 +196,9 @@ mapPage();
 resume();
 for (let [w, h] of [
   [296, 619],
+  [360, 270],
+  [480, 300],
+  [280, 350],
   [360, 760],
   [780, 320],
   [890, 380],
@@ -206,18 +210,19 @@ for (let [w, h] of [
   els.hud.clientHeight = h;
   arrange();
   let rects = [];
-  for (let id of pads) {
+  for (let id of [...pads, "belt"]) {
     let s = els[id].style,
       x = parseFloat(s.left),
       y = parseFloat(s.top),
-      d = parseFloat(s.width);
-    assert.ok(x >= 0 && y >= 0 && x + d <= w + 0.01 && y + d <= h + 0.01);
-    for (let [a, b, r] of rects)
+      d = parseFloat(s.width),
+      height = parseFloat(s.height);
+    assert.ok(x >= 0 && y >= 0 && x + d <= w + 0.01 && y + height <= h + 0.01);
+    for (let [a, b, r, tall] of rects)
       assert.ok(
-        x + d <= a || a + r <= x || y + d <= b || b + r <= y,
+        x + d <= a || a + r <= x || y + height <= b || b + tall <= y,
         id + " " + w,
       );
-    rects.push([x, y, d]);
+    rects.push([x, y, d, height]);
   }
 }
 $("heroName").value = "เรน";
@@ -242,7 +247,7 @@ menu();
 assert.doesNotMatch(els.panel.innerHTML, /playFilm/);
 resume();
 console.log(
-  "PASS: migration, camps, home upgrades, storage, 7 mobile layouts, opening",
+  "PASS: migration, camps, home upgrades, storage, 10 mobile layouts, opening",
 );
 start(3, 1, 1);
 stopFilm();
@@ -643,10 +648,18 @@ console.log(
     assert.ok(sites.length >= 7);
     for (let v of sites) {
       assert.ok(insideWard(v));
-      assert.equal(cells[v.id], v);
-      assert.notEqual(tiles[v.id], "path");
+      // Venue IDs preserve the interior layout. The entrance may move back
+      // from the road, except castles which are addressed by permit ID.
+      const entry = Math.floor(v.y) * N + Math.floor(v.x);
+      assert.equal(cells[entry], v);
+      assert.equal(tiles[entry], "grass");
+      if (v.sub === 4) assert.equal(entry, v.id);
+      if (v.sub === 5) assert.ok(v.y < center(i).y || v.y - center(i).y >= 5);
     }
     const a = center(i);
+    const market = objects.find((o) => o.type === "shop" && o.i === i);
+    const cave = objects.find((o) => o.type === "ruin" && o.i === i);
+    assert.ok(market.x - cave.x >= 2);
     go(a);
     assert.ok(insideWard({ ...a, x: a.x + radiusFor(i) - 0.01 }));
     assert.ok(!insideWard({ ...a, x: a.x + radiusFor(i) + 0.01 }));
@@ -832,7 +845,7 @@ console.log(
   for (let j = 0; j < 37; j++) {
     go({ x: 105, y: 126 });
     scenery = null;
-    assert.ok(stageScene(1, 0, j));
+    assert.ok(stageScene(4 / 60, 0, j));
     assert.ok(dist(p, scenery) > W / 64);
     let event = scenery;
     go(event);
@@ -1116,5 +1129,178 @@ console.log(
     assert.doesNotMatch(tr(word), /[ก-๛]/);
   console.log(
     "PASS walking tailor shops, paid looks, 24 wild species, multiple coats, mounting, recall, skills and co-op appearance",
+  );
+}
+
+// 0.0.9. Check the actual world and controls, including the unloaded map.
+{
+  start(6, 1, 0);
+  stopFilm();
+  resume();
+  const go = (x, y) => {
+    p.x = x;
+    p.y = y;
+    ensureView();
+  };
+  const ground = () => tiles[(p.y | 0) * N + (p.x | 0)];
+  for (let i = 0; i < 36; i++) {
+    const a = center(i),
+      r = radiusFor(i);
+    for (let dy = -Math.ceil(r); dy <= r; dy++)
+      for (let dx = -Math.ceil(r); dx <= r; dx++)
+        if (dx * dx + dy * dy <= r * r)
+          assert.notEqual(sample((a.x | 0) + dx, (a.y | 0) + dy), "water");
+    const fish = objects.filter((o) => o.type === "fish" && o.i === i);
+    assert.equal(fish.length, 1);
+    const { x, y } = fish[0],
+      side = Math.sign(x - a.x);
+    go(x - side, y);
+    assert.equal(ground(), "grass");
+    assert.equal(sample((x | 0) + side, y | 0), "water");
+    go(x, y);
+    assert.equal(ground(), "dock");
+    assert.equal(nearest(), fish[0]);
+  }
+  for (const o of objects) {
+    const id = (o.y | 0) * N + (o.x | 0);
+    assert.equal(cells[id], o);
+    if (["house", "venue", "farm", "shop", "vista"].includes(o.type))
+      assert.equal(tiles[id], "grass");
+  }
+  const { o, target } = streetSites.find((q) => q.o.type === "farm");
+  p.crops[o.id] = clock() + 1;
+  p.build[target] = 4;
+  save();
+  start(6);
+  assert.equal(cells[o.id], o);
+  assert.equal(cells[target], undefined);
+  assert.equal(p.build[target], 4);
+  delete p.build[target];
+  save();
+  start(6);
+  assert.equal(cells[target], o);
+  assert.ok(p.crops[o.id]);
+  console.log(
+    "PASS 36 dry towns, shoreline piers, old farm saves and occupied plots",
+  );
+  let spans = 0,
+    sections = 0;
+  for (const horizontal of [true, false])
+    for (let mid = 80; mid < N; mid += 160) {
+      let previous = "";
+      for (let j = 0; j < N; j++) {
+        const at = (k) =>
+          horizontal ? sample(j, mid + k) : sample(mid + k, j);
+        const tile = at(0);
+        assert.ok(["path", "bridge"].includes(tile));
+        assert.equal(at(-1), tile);
+        assert.equal(at(1), tile);
+        if (at(-2) === "water" && at(2) === "water")
+          assert.equal(tile, "bridge");
+        if (tile === "bridge") {
+          if (previous !== tile) spans++;
+          sections++;
+          for (const side of [-1, 1]) {
+            const edge = mid + 0.5 + side * 1.16;
+            go(horizontal ? j + 0.5 : edge, horizontal ? edge : j + 0.5);
+            travelStep(
+              horizontal ? 0.18 : side * 2.2,
+              horizontal ? side * 2.2 : 0.18,
+            );
+            assert.equal(ground(), "bridge");
+            assert.ok(Math.abs((horizontal ? p.y : p.x) - mid - 0.5) <= 1.231);
+          }
+        }
+        previous = tile;
+      }
+    }
+  assert.ok(spans > 100 && sections > 1800);
+  console.log(
+    "PASS",
+    spans,
+    "bridge spans, both rails in",
+    sections,
+    "cross sections, all main roads 3 tiles wide",
+  );
+  for (const [x, y, surface] of [
+    [240, 240, "path"],
+    [246, 246, "grass"],
+    [208, 240, "bridge"],
+    [80, 45, "bridge"],
+  ]) {
+    for (const run of [false, true]) {
+      go(x + 0.5, y + 0.5);
+      assert.equal(ground(), surface);
+      setRun(run);
+      ax = 1;
+      ay = 0;
+      update(0.05);
+      assert.ok(Math.abs(p.x - x - 0.5 - (run ? 7 : 4) * 0.05) < 1e-6);
+      assert.equal(safeHero(publicHero()).runAngle, run ? 0 : null);
+      resetInput();
+    }
+  }
+  go(208.5, 240.5);
+  p.weather = 1;
+  ax = ay = 1;
+  for (let j = 0; j < 10; j++) {
+    t += 0.04;
+    update(0.04);
+    assert.equal(ground(), "bridge");
+  }
+  assert.ok(p.x > 210 && p.y < 241.74);
+  ax = 0;
+  ay = 1;
+  update(0.04);
+  assert.equal(runAngle, null);
+  addPet(4);
+  selectPet(0, true);
+  assert.ok(p.riding);
+  dash();
+  update(0.06);
+  assert.equal(ground(), "bridge");
+  resetInput();
+  selectPet(0, false);
+  console.log(
+    "PASS road speed, running, rain, diagonal sliding, mounted dodge and co-op stride",
+  );
+  assert.equal(tunnels.length, 24);
+  for (const gate of tunnels) {
+    const exit = tunnelExit(gate);
+    assert.equal(tunnelExit(exit), gate);
+    assert.equal(exit.side, (gate.side + 2) % 4);
+    p.chart = {};
+    p.gates = [5];
+    lastScan = "";
+    go(gate.x, gate.y);
+    discover();
+    assert.ok(!discovered(exit.x, exit.y));
+    assert.equal(nearest(), gate);
+    assert.doesNotMatch(tunnelName(gate), /[ก-๛]/);
+    for (quality = 0; quality <= 2; quality++) draw();
+    quality = 2;
+    interact();
+    assert.equal(z(), exit.i);
+    assert.equal(dist(p, exit), 2);
+    assert.ok(p.vis.includes(exit.i) && discovered(exit.x, exit.y));
+    assert.deepEqual(p.gates, [5]);
+    assert.ok(["path", "bridge"].includes(ground()));
+    assert.ok(!paused && !voyage && nearest()?.type !== "tunnel");
+    assert.equal(dist(load(6), p), 0);
+  }
+  for (let x of [0.4, N - 0.4])
+    for (let y of [0.4, N - 0.4]) {
+      go(x, y);
+      travelStep(x < N / 2 ? -3 : 3, y < N / 2 ? -3 : 3);
+      draw();
+      follower = null;
+      followPet(0.05);
+      assert.ok(
+        follower.x >= 0 && follower.x < N && follower.y >= 0 && follower.y < N,
+      );
+      assert.deepEqual([p.x, p.y], [x, y]);
+    }
+  console.log(
+    "PASS all 24 tunnel directions without prior discovery, saves, travel unlocks and four corners",
   );
 }

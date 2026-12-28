@@ -12,18 +12,36 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 import android.os.Build;
+import android.view.DisplayCutout;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 public final class Game extends Activity {
     private WebView view;
+    private String safeArea = "0,0,0,0";
+    private boolean loaded;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(params);
+        }
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+        window.setStatusBarColor(0);
+        window.setNavigationBarColor(0);
         view = new WebView(this);
+        view.setBackgroundColor(0xff101927);
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
@@ -33,6 +51,10 @@ public final class Game extends Activity {
         view.getSettings().setAllowUniversalAccessFromFileURLs(false);
         view.addJavascriptInterface(new BackupPicker(), "Backpack");
         view.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                loaded = true;
+                updateControls();
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri.toString().startsWith("file:///android_asset/") ||
@@ -44,21 +66,36 @@ public final class Game extends Activity {
         });
         FrameLayout frame = new FrameLayout(this);
         frame.addView(view);
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        // Keep the entire surface for the world and cinematics. Only controls need insets.
         frame.setOnApplyWindowInsetsListener((root, insets) -> {
+            int left = 0, top = 0, right = 0, bottom = 0;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets pad = insets.getInsets(WindowInsets.Type.displayCutout()
-                        | WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
-                root.setPadding(pad.left, pad.top, pad.right, pad.bottom);
-            } else {
-                root.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                        | WindowInsets.Type.mandatorySystemGestures());
+                left = pad.left; top = pad.top; right = pad.right; bottom = pad.bottom;
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout cutout = insets.getDisplayCutout();
+                if (cutout != null) {
+                    left = cutout.getSafeInsetLeft(); top = cutout.getSafeInsetTop();
+                    right = cutout.getSafeInsetRight(); bottom = cutout.getSafeInsetBottom();
+                }
+                if (Build.VERSION.SDK_INT == 29) {
+                    bottom = Math.max(bottom, insets.getMandatorySystemGestureInsets().bottom);
+                }
+            }
+            String next = left + "," + top + "," + right + "," + bottom;
+            if (!next.equals(safeArea)) {
+                safeArea = next;
+                updateControls();
             }
             return insets;
         });
         setContentView(frame);
         immersive();
         view.loadUrl("file:///android_asset/index.html");
+    }
+    private void updateControls() {
+        if (loaded) view.evaluateJavascript("window.setSafeArea && setSafeArea(" + safeArea + ")", null);
     }
     private static final int READ = 41, WRITE = 42, LIMIT = 1500000;
     private byte[] pending;
@@ -142,7 +179,9 @@ public final class Game extends Activity {
             }
         } else {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN);
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN);
         }
     }
     @Override public void onWindowFocusChanged(boolean focused) {

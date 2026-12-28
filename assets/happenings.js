@@ -4,7 +4,8 @@ const sceneName = (k) =>
   k === 36 ? "ร้านลับใต้แสงดาว" : k < 16 ? chance[k] : roadTales[k - 16][0];
 function stageScene(dx, dy, kind) {
   let len = Math.hypot(dx, dy);
-  if (len < 0.1) return;
+  // A normal walking step at 60 fps is only 0.067 tiles.
+  if (len < 0.00001) return;
   let d = Math.hypot(W, H) / 64 + 4;
   for (let j = 0; j < 8; j++) {
     let x = Math.floor(p.x + (dx * (d + j) - dy * ((j % 3) - 1)) / len) + 0.5,
@@ -15,7 +16,7 @@ function stageScene(dx, dy, kind) {
       x > N - 3 ||
       y > N - 3 ||
       dist({ x, y }, center(zone(x, y))) < radiusFor(zone(x, y)) + 5 ||
-      sample(x | 0, y | 0) === "water" ||
+      ["water", "bridge"].includes(sample(x | 0, y | 0)) ||
       permanent.has((y | 0) * N + (x | 0)) ||
       p.build[(y | 0) * N + (x | 0)]
     )

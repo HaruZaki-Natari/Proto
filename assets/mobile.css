@@ -1,8 +1,8 @@
 :root {
-  --l: max(12px, env(safe-area-inset-left));
-  --r: max(12px, env(safe-area-inset-right));
-  --t: max(9px, env(safe-area-inset-top));
-  --b: max(12px, env(safe-area-inset-bottom));
+  --l: max(12px, env(safe-area-inset-left, 0px), var(--device-l, 0px));
+  --r: max(12px, env(safe-area-inset-right, 0px), var(--device-r, 0px));
+  --t: max(9px, env(safe-area-inset-top, 0px), var(--device-t, 0px));
+  --b: max(12px, env(safe-area-inset-bottom, 0px), var(--device-b, 0px));
 }
 #hud,
 #shade {

@@ -1,12 +1,18 @@
 # Aetherfall • เศษเสียงแห่งระฆัง
 
-[ดาวน์โหลด APK 0.0.8](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.8/Aetherfall-0.0.8.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.8.apk.sha256)
+[ดาวน์โหลด APK 0.0.9](https://github.com/HaruZaki-Natari/Proto/releases/download/v0.0.9/Aetherfall-0.0.9.apk) · [รายละเอียดรุ่นและวิธีกู้เซฟ](RELEASE.md) · [SHA-256](release/Aetherfall-0.0.9.apk.sha256)
 
-![การเก็บของ ร้านช่าง ร้านผ้า สัตว์ขี่ และชาวเมือง](fieldwork.png)
+![ถนนในธารมรกต สะพานไม้กลางฝน และปากอุโมงค์ประจำเขต](crossings.png)
 
 [ชมภาพเคลื่อนไหวจากเกม](adventure.gif)
 
 เกมผจญภัย Pixel Art ภาษาอังกฤษและไทย เปลี่ยนภาษาได้ที่หน้าไตเติล **English → ไทย** เล่นคนเดียวได้แบบออฟไลน์บน Android 8 ขึ้นไปที่ใช้ WebView รุ่นใหม่ สำรองเซฟแล้วติดตั้ง APK ทับแอปเดิมเพื่อรักษาเซฟ หรือเปิด `assets/index.html` ในเบราว์เซอร์เพื่อเล่นเวอร์ชันเว็บ เซฟของทั้งสองแบบแยกกัน
+
+## ออกเดินทางใน 0.0.9
+
+แอป Android เล่นแนวนอนเต็มจอทั้งสองด้าน แตะ **วิ่ง / Run** หรือกด **F** เพื่อสลับเดินกับวิ่งกลางแจ้ง เดินจากทางแยกกลางธารมรกตไปทางซ้ายประมาณ 30 ช่องจะถึงสะพานไม้ ท่าตกปลาอยู่ริมแม่น้ำทางใต้ของสะพาน
+
+ตามถนนไปถึงขอบโลกแล้วแตะ **สำรวจ / Explore** ที่ปากอุโมงค์เพื่อข้ามไปฝั่งตรงข้ามได้ทันที อุโมงค์ทั้ง 12 คู่ใช้ได้ตั้งแต่ก่อนเปิดหมอก การปลดจุดบินยังต้องเดินเข้ากลางเมือง
 
 ## ก้าวแรกในต่างโลก
 
@@ -22,6 +28,7 @@
 - เล่นคู่ในรุ่นเดียวกันที่ **กระเป๋า → ระบบ → ชวนเพื่อน** เจ้าบ้านส่งรหัส 10 ตัวและกดยอมรับเพื่อน เดินแยกกันได้ เปิดกระเป๋าและเก็บความคืบหน้าในเซฟของตัวเอง บ้าน ที่ดิน เควสและเหตุการณ์ห่างไกลแยกกันตามผู้เล่น
 - ใช้ **สำรองเซฟ** ที่หน้าไตเติลเพื่อส่งออกไฟล์ JSON ก่อนถอนเกมหรือเปลี่ยนเครื่อง เลือก Google Drive ได้ถ้า Android แสดงตัวเลือกนี้ นำเข้าลงช่องว่างเท่านั้น ยังไม่มีบัญชี Google หรือการซิงก์อัตโนมัติ
 
+![การเก็บของ ร้านช่าง ร้านผ้า สัตว์ขี่ และชาวเมือง](fieldwork.png)
 ![เมืองและโรงเตี๊ยม](life.png)
 ![นักเดินทางและชุดต่าง ๆ](travelers.png)
 ![ฉากเปิด](cafe.png)
@@ -35,6 +42,6 @@ The Android app loads bundled Canvas and JavaScript assets in a Java WebView. So
 - Run `python tools/pixel.py` to regenerate the sprite sheets or `python tools/offline.py` to generate the standalone web edition in `build/Aetherfall.html`.
 - Use a JDK and Android build tools with aapt, d8, zipalign and apksigner. Set `ANDROID_JAR` to an Android 35 platform jar, `KEYSTORE` to your private signing keystore outside the repository and `SIGN_PASS` to its password. Run `sh build.sh`. Use a single signing key with the same password and keep a private backup for future upgrades.
 
-The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.8`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
+The release workflow tests the game, verifies the signed APK and checksum, and compares all embedded assets before publishing on tag `v0.0.9`. A manual run on a branch only verifies. The signing key stays outside GitHub. Update the version in the manifest, build script, title, release files and workflow together.
 
 English is the initial language and Thai can be selected on the title screen. Buildings use shared layouts with regional furnishing variations. Full NPC schedules and a persistent multiplayer server remain future work.

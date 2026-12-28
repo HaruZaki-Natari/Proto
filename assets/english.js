@@ -58,6 +58,7 @@ const english = {
  "เควส": "Quests",
  "กระเป๋า": "Bag",
  "เวท": "Spell",
+ "วิ่ง": "Run",
  "หลบ": "Dash",
  "สำรวจ": "Look",
  "หมัด": "Fists",

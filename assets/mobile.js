@@ -16,7 +16,18 @@ const pads = [
   "bagBtn",
   "questBtn",
   "orderBtn",
+  "runBtn",
 ];
+// Android supplies physical pixels even when the WebView reports zero CSS insets.
+function setSafeArea(left, top, right, bottom) {
+  const scale = window.devicePixelRatio || 1;
+  [left, top, right, bottom].forEach((px, i) => {
+    document.documentElement.style.setProperty(
+      "--device-" + "ltrb"[i],
+      Math.ceil(px / scale) + "px",
+    );
+  });
+}
 function layout(w, h) {
   let d = clamp(Math.min(w / 5.8, h / 5.4), 44, 62),
     l = Math.min(116, w * 0.33, h * 0.37),
@@ -33,6 +44,11 @@ function layout(w, h) {
       w < 510 ? [w - 51 * i, m + 6, s] : [w - m - 52 * i, 0, s],
     ),
     w < 510 ? [w - 153, m + 6, s] : [w - m - 156, 0, s],
+    w < h
+      ? [w - 2.25 * d - s - 7, h - 2.13 * d, s]
+      : w < 510 && h < 350
+        ? [7, h - l - s - 7, s]
+        : [w - d / 2 - s / 2, h - 2.25 * d - s - 7, s],
   ];
 }
 function arrange() {
@@ -354,13 +370,77 @@ function carpenter(hire = false) {
       btn("จ้างต่อเติมทันที", "carpenter(true)", true),
   );
 }
+// Extend the scene beyond the walls on wide screens. A shaded garden keeps
+// the room boundary legible even when the camera is right beside the exit.
+function courtyard() {
+  const { w, h } = room,
+    i = z(),
+    [leaf, grass, tip] = palettes[i],
+    dark = p.time < 7 || p.time >= 18;
+  box(0, 0, W, H, grass);
+  const left = Math.floor(cx / T),
+    top = Math.floor(cy / T);
+  for (let y = top; y < (cy + H) / T; y++) {
+    for (let x = left; x < (cx + W) / T; x++) {
+      if (x >= 0 && x < w && y >= -1 && y < h) continue;
+      const a = X(x),
+        b = Y(y),
+        r = rand(x, y, i),
+        path = y >= h && Math.abs(x + 0.5 - w / 2) < 1,
+        curb = x >= -1 && x <= w && y >= -3 && y <= h;
+      if (curb || path) {
+        box(a, b, T, T, "#58465a");
+        for (let j = 0; j < 4; j++) {
+          const u = a + (j % 2) * 16,
+            v = b + (j >> 1) * 16;
+          box(
+            u,
+            v,
+            15,
+            15,
+            path ? "#dcab74" : rand(x, y, j) > 0.5 ? "#a18b81" : "#908080",
+          );
+          box(u, v, 15, 2, "#ffe8b07f");
+          box(u + 3, v + 5, 6, 1, "#69474551");
+        }
+      } else if (r > 0.63 || x === -2 || x === w + 1 || y === -4) {
+        box(a + 1, b + 8, 30, 21, "#264153");
+        for (let j = 0; j < 4; j++) {
+          const u = a + j * 7 + 2,
+            v = b + 2 + Math.floor(6 * rand(x, y, j));
+          box(u, v, 7, 26 - v + b, leaf);
+          box(u, v, 7, 3, tip);
+          box(u + 1, v + 3, 4, 7, grass);
+          if (quality && rand(j, x, y) > 0.62)
+            box(u + 2, v + 12, 4, 4, "#ffb494");
+        }
+      } else {
+        box(a + 4, b + 9, 7, 2, leaf);
+        box(a + 18, b + 19, 4, 2, tip);
+        box(a + 23, b + 11, 3, 2, leaf);
+      }
+    }
+  }
+  box(0, 0, W, H, dark ? "#101632bf" : "#16244484");
+  box(X(0) - 14, Y(0) - 65, w * T + 28, h * T + 84, "#17102a69");
+  for (const side of [-1, 1]) {
+    const x = X(w / 2) + side * 42,
+      y = Y(h) + 34;
+    box(x - 4, y - 13, 8, 16, ink);
+    box(x - 6, y - 22, 12, 13, ink);
+    box(x - 4, y - 20, 8, 9, "#ffc06c");
+    box(x - 2, y - 19, 4, 7, "#ffeeca");
+    box(x - 8, y - 23, 16, 3, "#634453");
+    if (quality) glow(x, y - 16, 26, dark ? "#ffaa5999" : "#ffd0724a");
+  }
+}
 function interior() {
   if (room.site) return renderSite();
   let scheme = planFor();
   let { w, h } = room;
   cx = Math.round(room.x * T - W / 2);
   cy = Math.round(room.y * T - H / 2);
-  box(0, 0, W, H, "#12182a");
+  courtyard();
   box(X(0) - 7, Y(0) - 50, w * T + 14, h * T + 58, "#482c38");
   for (let i = 0; i < w; i++) {
     let x = X(i);

@@ -18,7 +18,7 @@ function titleScreen() {
   let open = slots.find((i) => !load(i));
   page(
     "",
-    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.8</p></div><div class="homeActions">' +
+    '<div class="brand"><div class="kicker">✦　THE SHATTERED BELL　✦</div><h1>AETHERFALL</h1><p>เศษเสียงแห่งระฆัง　·　0.0.9</p></div><div class="homeActions">' +
       (frontHero
         ? card(
             actor(frontHero),

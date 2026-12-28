@@ -734,7 +734,7 @@ function renderSite() {
     sub = o.sub;
   cx = Math.round(room.x * T - W / 2);
   cy = Math.round(room.y * T - H / 2);
-  box(0, 0, W, H, "#11152b");
+  courtyard();
   let x = X(0),
     y = Y(0);
   box(x - 7, y - 62, 462, 390, "#38213d");
